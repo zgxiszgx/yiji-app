@@ -175,6 +175,18 @@
   .chip.on{border-color:var(--ink);background:var(--ink);color:#fff}
   .chip.on .dot{border-color:rgba(255,255,255,.35)}
   .chip.add{border-style:dashed;border-color:#E7B7A2;color:var(--accent);background:#FFF8F4;font-weight:600}
+  .label-row{display:flex;align-items:center;justify-content:space-between}
+  .label-row label{flex:1;min-width:0}
+  .label-link{border:0;background:none;color:var(--muted);font-size:11.5px;padding:2px 4px}
+  .label-link.on{color:var(--red);font-weight:700}
+  .chip.delm{border-color:var(--red);background:var(--red-soft);color:var(--red)}
+  .chip.delm::after{content:'×';font-weight:700;margin-left:2px}
+  .chip.delm.sel{background:var(--red);border-color:var(--red);color:#fff}
+  .del-strip{display:flex;align-items:center;gap:8px;background:var(--red-soft);border:1px solid #F3C9C0;border-radius:11px;padding:8px 10px;margin-top:8px;font-size:12px;color:var(--ink-2)}
+  .del-strip .grow{flex:1;min-width:0}
+  .del-strip b{color:var(--red)}
+  .del-no{flex:none;border:1px solid var(--line);background:#fff;color:var(--ink-2);border-radius:9px;padding:6px 10px;font-size:12px}
+  .del-ok{flex:none;border:0;background:var(--red);color:#fff;border-radius:9px;padding:6px 10px;font-size:12px;font-weight:600}
   .text-input{width:100%;height:46px;border-radius:13px;border:1.5px solid var(--line);background:#FBF9F5;padding:0 14px;font-size:14px;color:var(--ink);outline:none}
   .text-input:focus{border-color:var(--accent);background:#fff}
   .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
@@ -903,7 +915,7 @@ function manageHTML(){
       '<button class="mrow" onclick="seedDemo()"><div><b>载入示例数据</b><span>10 件示例衣服，先看看效果</span></div>' + ICON.chev + '</button>' +
       '<button class="mrow danger" onclick="askClear()"><div><b>清空所有数据</b><span>恢复为初始状态</span></div>' + ICON.chev + '</button>' +
     '</div>' +
-    '<p class="ver">衣记 v1.2 · 数据只保存在这台手机上</p>';
+    '<p class="ver">衣记 v1.3 · 数据只保存在这台手机上</p>';
 }
 
 /* ================= 详情 ================= */
@@ -1019,7 +1031,7 @@ function deleteItem(id){
 function openAdd(){
   var c0 = state.colors[0] || {name:'黑', hex:'#262626'};
   var s0 = state.sizes[0] || '均码';
-  draft = { id:null, photo:'', category:state.cats[0] || '外套', name:'', color:c0.name, colorHex:c0.hex, size:s0, cost:'', price:'', sold:false, soldAt: todayStr(), _newColor:'', _newSize:'' };
+  draft = { id:null, photo:'', category:state.cats[0] || '外套', name:'', color:c0.name, colorHex:c0.hex, size:s0, cost:'', price:'', sold:false, soldAt: todayStr(), _newCat:'', _newColor:'', _newSize:'' };
   ui.formAdd = null; window._fHex = null;
   renderForm();
 }
@@ -1031,22 +1043,47 @@ function openEdit(id){
     color: it.color, colorHex: it.colorHex, size: it.size,
     cost: String(it.cost), price: String(it.price),
     sold: it.status === 'sold', soldAt: it.soldAt || todayStr(),
-    _newColor:'', _newSize:''
+    _newCat:'', _newColor:'', _newSize:''
   };
   ui.formAdd = null; window._fHex = null;
   renderForm();
+}
+function delStripHTML(type, name){
+  if(!type || !name) return '';
+  var used = tagUsage(type, name);
+  var dest = '';
+  if(type === 'cat'){ dest = state.cats.find(function(x){ return x !== name; }) || ''; }
+  else if(type === 'color'){ var dc = state.colors.find(function(c){ return c.name !== name; }); dest = dc ? dc.name : ''; }
+  else { dest = state.sizes.find(function(x){ return x !== name; }) || ''; }
+  return '<div class="del-strip"><span class="grow">删除「' + esc(name) + '」？' +
+    (used ? '已用的 <b>' + used + '</b> 件将自动改为「' + esc(dest) + '」' : '该标签暂未被使用') +
+    '</span><button type="button" class="del-no" onclick="formDelCancel()">取消</button>' +
+    '<button type="button" class="del-ok" onclick="formDeleteGo()">确认删除</button></div>';
 }
 function renderForm(){
   var isEdit = !!draft.id;
   var prevSheet = document.querySelector('#sheetLayer.open .sheet');
   var prevScroll = prevSheet ? prevSheet.scrollTop : 0;
+  var delmCat = ui.formDel === 'cat';
+  var delmColor = ui.formDel === 'color';
+  var delmSize = ui.formDel === 'size';
   var colorChips = state.colors.map(function(c){
-    return '<button type="button" class="chip ' + (draft.color === c.name ? 'on' : '') + '" onclick="formSetColor(\'' + esc(c.name) + '\')"><i class="dot" style="background:' + safeHex(c.hex) + '"></i>' + esc(c.name) + '</button>';
+    var cls = delmColor ? ('delm' + (ui.formDelTarget === c.name ? ' sel' : '')) : (draft.color === c.name ? 'on' : '');
+    var act = delmColor ? ("formDelPick('color','" + esc(c.name) + "')") : ("formSetColor('" + esc(c.name) + "')");
+    return '<button type="button" class="chip ' + cls + '" onclick="' + act + '"><i class="dot" style="background:' + safeHex(c.hex) + '"></i>' + esc(c.name) + '</button>';
   }).join('');
   var sizeChips = state.sizes.map(function(s){
-    return '<button type="button" class="chip ' + (draft.size === s ? 'on' : '') + '" onclick="formSetSize(\'' + esc(s) + '\')">' + esc(s) + '</button>';
+    var cls = delmSize ? ('delm' + (ui.formDelTarget === s ? ' sel' : '')) : (draft.size === s ? 'on' : '');
+    var act = delmSize ? ("formDelPick('size','" + esc(s) + "')") : ("formSetSize('" + esc(s) + "')");
+    return '<button type="button" class="chip ' + cls + '" onclick="' + act + '">' + esc(s) + '</button>';
   }).join('');
 
+  var addCatPanel = ui.formAdd === 'cat' ? (
+    '<div class="mini-add">' +
+      '<input class="text-input" id="fNewCatName" maxlength="6" placeholder="如 针织 / 大衣" oninput="draft._newCat=this.value">' +
+      '<button type="button" class="mini-ok" onclick="formAddCatDone()">添加</button>' +
+    '</div>'
+  ) : '';
   var addColorPanel = ui.formAdd === 'color' ? (
     '<div class="mini-add">' +
       '<input class="text-input" id="fNewColorName" maxlength="6" placeholder="颜色名，如 杏色" oninput="draft._newColor=this.value">' +
@@ -1076,21 +1113,24 @@ function renderForm(){
         '<input type="file" accept="image/*" hidden onchange="onPhotoChange(this)">' +
       '</label>' +
 
-      '<div class="field"><label>类别</label><div class="chips">' +
+      '<div class="field"><div class="label-row"><label>类别</label><button type="button" class="label-link ' + (delmCat ? 'on' : '') + '" onclick="formToggleDel(\'cat\')">' + (delmCat ? '完成' : '删除') + '</button></div><div class="chips">' +
         state.cats.map(function(c){
-          return '<button type="button" class="chip ' + (draft.category === c ? 'on' : '') + '" onclick="formSetCat(\'' + c + '\')">' + c + '</button>';
+          var cls = delmCat ? ('delm' + (ui.formDelTarget === c ? ' sel' : '')) : (draft.category === c ? 'on' : '');
+          var act = delmCat ? ("formDelPick('cat','" + esc(c) + "')") : ("formSetCat('" + esc(c) + "')");
+          return '<button type="button" class="chip ' + cls + '" onclick="' + act + '">' + esc(c) + '</button>';
         }).join('') +
-      '</div></div>' +
+        (delmCat ? '' : '<button type="button" class="chip add" onclick="formToggleAdd(\'cat\')">＋ 添加类别</button>') +
+      '</div>' + (delmCat ? delStripHTML('cat', ui.formDelTarget) : '') + addCatPanel + '</div>' +
 
-      '<div class="field"><label>颜色</label><div class="chips">' +
+      '<div class="field"><div class="label-row"><label>颜色</label><button type="button" class="label-link ' + (delmColor ? 'on' : '') + '" onclick="formToggleDel(\'color\')">' + (delmColor ? '完成' : '删除') + '</button></div><div class="chips">' +
         colorChips +
-        '<button type="button" class="chip add" onclick="formToggleAdd(\'color\')">＋ 添加颜色</button>' +
-      '</div>' + addColorPanel + '</div>' +
+        (delmColor ? '' : '<button type="button" class="chip add" onclick="formToggleAdd(\'color\')">＋ 添加颜色</button>') +
+      '</div>' + (delmColor ? delStripHTML('color', ui.formDelTarget) : '') + addColorPanel + '</div>' +
 
-      '<div class="field"><label>尺码</label><div class="chips">' +
+      '<div class="field"><div class="label-row"><label>尺码</label><button type="button" class="label-link ' + (delmSize ? 'on' : '') + '" onclick="formToggleDel(\'size\')">' + (delmSize ? '完成' : '删除') + '</button></div><div class="chips">' +
         sizeChips +
-        '<button type="button" class="chip add" onclick="formToggleAdd(\'size\')">＋ 添加尺码</button>' +
-      '</div>' + addSizePanel + '</div>' +
+        (delmSize ? '' : '<button type="button" class="chip add" onclick="formToggleAdd(\'size\')">＋ 添加尺码</button>') +
+      '</div>' + (delmSize ? delStripHTML('size', ui.formDelTarget) : '') + addSizePanel + '</div>' +
 
       '<div class="row2">' +
         '<div class="field" style="margin-bottom:0"><label>进价</label>' +
@@ -1113,6 +1153,10 @@ function renderForm(){
       '<button class="btn-primary" style="margin-top:12px" onclick="formSave()">' + (isEdit ? '保存修改' : '保存') + '</button>' +
     '</div>'
   );
+  if(ui.formAdd === 'cat'){
+    var el0 = $('fNewCatName');
+    if(el0){ el0.value = draft._newCat || ''; }
+  }
   if(ui.formAdd === 'color'){
     var el = $('fNewColorName');
     if(el){ el.value = draft._newColor || ''; window._fHex = window._fHex || '#C29B76'; }
@@ -1135,7 +1179,70 @@ function formSetColor(name){
 }
 function formSetSize(s){ draft.size = s; renderForm(); }
 function formToggleSold(){ draft.sold = !draft.sold; if(draft.sold && !draft.soldAt) draft.soldAt = todayStr(); renderForm(); }
-function formToggleAdd(kind){ ui.formAdd = (ui.formAdd === kind) ? null : kind; renderForm(); }
+function formToggleAdd(kind){ ui.formAdd = (ui.formAdd === kind) ? null : kind; ui.formDel = null; ui.formDelTarget = ''; renderForm(); }
+function formToggleDel(kind){
+  if(ui.formDel === kind){ ui.formDel = null; ui.formDelTarget = ''; }
+  else { ui.formDel = kind; ui.formDelTarget = ''; ui.formAdd = null; }
+  renderForm();
+}
+function formDelPick(type, name){
+  if(tagList(type).length <= 1){ toast('至少保留一个' + TAG_LABEL[type]); return; }
+  ui.formDelTarget = (ui.formDelTarget === name) ? '' : name;
+  renderForm();
+}
+function formDelCancel(){ ui.formDelTarget = ''; renderForm(); }
+function formDeleteGo(){
+  var type = ui.formDel, name = ui.formDelTarget;
+  if(!type || !name) return;
+  var res = performDeleteTag(type, name);
+  if(!res.ok){ toast(res.msg); return; }
+  if(type === 'cat' && draft.category === name) draft.category = state.cats[0] || '';
+  if(type === 'color' && draft.color === name){
+    var c0 = state.colors[0] || {name:'', hex:'#CCCCCC'};
+    draft.color = c0.name; draft.colorHex = c0.hex;
+  }
+  if(type === 'size' && draft.size === name) draft.size = state.sizes[0] || '';
+  ui.formDelTarget = '';
+  save(); renderForm(); toast(res.msg);
+}
+function formAddCatDone(){
+  var name = String(draft._newCat || '').trim();
+  if(!name){ toast('请先填写类别名称'); return; }
+  if(!NAME_RE.test(name)){ toast('名称限 1–6 位中文、字母或数字'); return; }
+  if(state.cats.indexOf(name) >= 0){ toast('已经有「' + name + '」这个类别了'); return; }
+  state.cats.push(name);
+  draft.category = name; draft._newCat = '';
+  ui.formAdd = null;
+  save(); renderForm(); toast('已添加类别「' + name + '」');
+}
+function performDeleteTag(type, name){
+  var label = TAG_LABEL[type];
+  if(tagList(type).length <= 1) return {ok:false, msg:'至少保留一个' + label};
+  var used = tagUsage(type, name);
+  var destName = '';
+  if(type === 'cat'){
+    destName = state.cats.find(function(x){ return x !== name; }) || '';
+    state.cats = state.cats.filter(function(x){ return x !== name; });
+    state.items.forEach(function(it){ if(it.category === name) it.category = destName; });
+    if(ui.cat === name) ui.cat = 'all';
+  } else if(type === 'color'){
+    var dc = state.colors.find(function(c){ return c.name !== name; }) || {name:'', hex:'#CCCCCC'};
+    destName = dc.name;
+    var oldHex = (state.colors.find(function(c){ return c.name === name; }) || {}).hex;
+    state.colors = state.colors.filter(function(c){ return c.name !== name; });
+    state.items.forEach(function(it){
+      if(it.color === name){
+        it.color = dc.name; it.colorHex = dc.hex;
+        if(oldHex && it.photo === photoUrl(it.category, oldHex)) it.photo = '';
+      }
+    });
+  } else {
+    destName = state.sizes.find(function(x){ return x !== name; }) || '';
+    state.sizes = state.sizes.filter(function(x){ return x !== name; });
+    state.items.forEach(function(it){ if(it.size === name) it.size = destName; });
+  }
+  return {ok:true, msg:'已删除' + label + '「' + name + '」' + (used ? '，' + used + ' 件衣服改为「' + destName + '」' : '')};
+}
 function formAddColorDone(){
   var name = String(draft._newColor || '').trim();
   if(!name){ toast('请先填写颜色名称'); return; }
@@ -1342,26 +1449,9 @@ function askDelTag(type, name){
     if(used) destLine = '有 ' + used + ' 件衣服在用这个尺码，<br>删除后它们会自动改为「' + esc(dest) + '」。';
   }
   confirmCb = function(){
-    if(type === 'cat'){
-      state.cats = state.cats.filter(function(x){ return x !== name; });
-      state.items.forEach(function(it){ if(it.category === name) it.category = dest; });
-      if(ui.cat === name) ui.cat = 'all';
-    } else if(type === 'color'){
-      var oldHex = (state.colors.find(function(c){ return c.name === name; }) || {}).hex;
-      var destColor = state.colors.find(function(c){ return c.name !== name; });
-      state.colors = state.colors.filter(function(c){ return c.name !== name; });
-      state.items.forEach(function(it){
-        if(it.color === name){
-          it.color = destColor.name;
-          it.colorHex = destColor.hex;
-          if(oldHex && it.photo === photoUrl(it.category, oldHex)) it.photo = '';
-        }
-      });
-    } else {
-      state.sizes = state.sizes.filter(function(x){ return x !== name; });
-      state.items.forEach(function(it){ if(it.size === name) it.size = dest; });
-    }
-    save(); closeSheet(); render(); toast('已删除' + label + '「' + name + '」');
+    var res = performDeleteTag(type, name);
+    if(!res.ok){ toast(res.msg); closeSheet(); render(); return; }
+    save(); closeSheet(); render(); toast(res.msg);
   };
   openSheet(
     '<div class="scrim" onclick="closeSheet()"></div>' +
