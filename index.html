@@ -171,6 +171,11 @@
   .field>label{display:block;font-size:12px;font-weight:600;color:var(--muted);letter-spacing:.3px;margin-bottom:7px}
   .field>label em{font-style:normal;font-weight:400;color:#B8AF9F;margin-left:4px}
   .chips{display:flex;flex-wrap:wrap;gap:8px}
+  .size-groups{display:block}
+  .size-group{display:flex;gap:8px;align-items:flex-start;width:100%;margin-bottom:8px}
+  .size-group:last-child{margin-bottom:0}
+  .size-label{flex:none;width:42px;padding-top:9px;font-size:11px;color:var(--muted)}
+  .size-chips{display:flex;flex-wrap:wrap;gap:8px;min-width:0}
   .chip{border:1px solid var(--line);background:var(--surface);color:var(--ink-2);border-radius:11px;padding:7px 12px;font-size:13px;font-weight:500;display:inline-flex;align-items:center;gap:6px}
   .chip.on{border-color:var(--ink);background:var(--ink);color:#fff}
   .chip.on .dot{border-color:rgba(255,255,255,.35)}
@@ -492,7 +497,7 @@ var DEFAULT_COLORS = [
   {name:'白', hex:'#F3EFE6'},
   {name:'灰', hex:'#9AA0A6'}
 ];
-var DEFAULT_SIZES = ['均码'];
+var DEFAULT_SIZES = ['均码','S','M','L','XL','2XL','3XL','4XL','5XL','30','31','32','33','34','35','36'];
 var NAME_RE = /^[\u4e00-\u9fa5A-Za-z0-9]{1,6}$/;
 
 var state = {
@@ -503,7 +508,8 @@ var state = {
   batches: [],
   accounts: [],
   account: null,
-  user: null
+  user: null,
+  sizeV17Migrated: false
 };
 var ui = { tab:'inventory', status:'stock', cat:'all', statsMode:'month', anchor:new Date(), formAdd:null, searchOpen:false, q:'', batch:null, batchTagTool:null, batchQuery:'', authMode:'password', batchDetail:null };
 var draft = null;
@@ -693,6 +699,7 @@ function loadState(){
         if(!state.cats.length) state.cats = [...DEFAULT_CATS];
         if(!state.colors.length) state.colors = DEFAULT_COLORS.map(function(c){return {name:c.name, hex:c.hex};});
         if(!state.sizes.length) state.sizes = [...DEFAULT_SIZES];
+        if(!saved.sizeV17Migrated){ ensureDefaultSizes(); state.sizeV17Migrated = true; }
         if(Array.isArray(saved.batches)) state.batches = saved.batches.map(normalizeBatch).filter(Boolean);
         if(Array.isArray(saved.accounts) && saved.accounts.length){
           state.accounts = saved.accounts.filter(function(a){ return a && PHONE_RE.test(String(a.phone||'')); }).map(function(a){
@@ -1077,7 +1084,14 @@ function manageHTML(){
     '</div>' +
     '<div class="mcard">' +
       '<div class="mcard-head"><h3>尺码标签 <span class="tc-n">二级</span></h3><button class="link-add" onclick="openTagForm(\'size\')">＋ 添加尺码</button></div>' +
-      '<div class="chips" style="margin-top:12px">' + tagChipsHTML('size', state.sizes) + '</div>' +
+      '<div class="size-groups" style="margin-top:12px">' + sizeGroupHTML(function(s){
+        var n = tagUsage('size', s);
+        return '<span class="chip tag-chip">' + esc(s) + '<span class="tc-n">' + n + '件</span>' +
+          '<span class="tag-ops">' +
+            '<button type="button" class="tag-btn edit" onclick="openTagForm(\'size\',\'' + esc(s) + '\')" aria-label="修改' + esc(s) + '">' + ICON.edit + '</button>' +
+            '<button type="button" class="tag-btn del" onclick="askDelTag(\'size\',\'' + esc(s) + '\')" aria-label="删除' + esc(s) + '">×</button>' +
+          '</span></span>';
+      }) + '</div>' +
       '<p class="mhint">默认均码；可添加 S、M、L、XL 等，删除时已用该尺码的衣服自动转到其它尺码</p>' +
     '</div>' +
     '<div class="mcard">' +
@@ -1088,7 +1102,7 @@ function manageHTML(){
       '<button class="mrow" onclick="seedDemo()"><div><b>载入示例数据</b><span>10 件示例衣服，先看看效果</span></div>' + ICON.chev + '</button>' +
       '<button class="mrow danger" onclick="askClear()"><div><b>清空所有数据</b><span>恢复为初始状态</span></div>' + ICON.chev + '</button>' +
     '</div>' +
-    '<p class="ver">衣记 v1.6 · 数据只保存在这台手机上</p>';
+    '<p class="ver">衣记 v1.7 · 数据只保存在这台手机上</p>';
 }
 
 /* ================= 详情 ================= */
@@ -1296,11 +1310,11 @@ function renderForm(){
     var act = delmColor ? ("formDelPick('color','" + esc(c.name) + "')") : ("formSetColor('" + esc(c.name) + "')");
     return '<button type="button" class="chip ' + cls + '" onclick="' + act + '"><i class="dot" style="background:' + safeHex(c.hex) + '"></i>' + esc(c.name) + '</button>';
   }).join('');
-  var sizeChips = state.sizes.map(function(s){
+  var sizeChips = sizeGroupHTML(function(s){
     var cls = delmSize ? ('delm' + (ui.formDelTarget === s ? ' sel' : '')) : (draft.size === s ? 'on' : '');
     var act = delmSize ? ("formDelPick('size','" + esc(s) + "')") : ("formSetSize('" + esc(s) + "')");
     return '<button type="button" class="chip ' + cls + '" onclick="' + act + '">' + esc(s) + '</button>';
-  }).join('');
+  });
 
   var addCatPanel = ui.formAdd === 'cat' ? (
     '<div class="mini-add">' +
@@ -1351,7 +1365,7 @@ function renderForm(){
         (delmColor ? '' : '<button type="button" class="chip add" onclick="formToggleAdd(\'color\')">＋ 添加颜色</button>') +
       '</div>' + (delmColor ? delStripHTML('color', ui.formDelTarget) : '') + addColorPanel + '</div>' +
 
-      '<div class="field"><div class="label-row"><label>尺码</label><button type="button" class="label-link ' + (delmSize ? 'on' : '') + '" onclick="formToggleDel(\'size\')">' + (delmSize ? '完成' : '删除') + '</button></div><div class="chips">' +
+      '<div class="field"><div class="label-row"><label>尺码</label><button type="button" class="label-link ' + (delmSize ? 'on' : '') + '" onclick="formToggleDel(\'size\')">' + (delmSize ? '完成' : '删除') + '</button></div><div class="size-groups">' +
         sizeChips +
         (delmSize ? '' : '<button type="button" class="chip add" onclick="formToggleAdd(\'size\')">＋ 添加尺码</button>') +
       '</div>' + (delmSize ? delStripHTML('size', ui.formDelTarget) : '') + addSizePanel + '</div>' +
@@ -1547,6 +1561,26 @@ function tagList(type){
   if(type === 'cat') return state.cats;
   if(type === 'color') return state.colors;
   return state.sizes;
+}
+function ensureDefaultSizes(){
+  DEFAULT_SIZES.forEach(function(s){ if(state.sizes.indexOf(s) < 0) state.sizes.push(s); });
+}
+function sizeGroupHTML(renderChip){
+  var groups = [
+    {label:'常用', items:['均码','S','M','L']},
+    {label:'大码', items:['XL','2XL','3XL','4XL','5XL']},
+    {label:'数字码', items:['30','31','32','33','34','35','36']}
+  ];
+  var used = {};
+  var html = '';
+  groups.forEach(function(g){
+    var items = g.items.filter(function(s){ return state.sizes.indexOf(s) >= 0; });
+    items.forEach(function(s){ used[s] = 1; });
+    if(items.length) html += '<div class="size-group"><span class="size-label">' + g.label + '</span><div class="size-chips">' + items.map(renderChip).join('') + '</div></div>';
+  });
+  var custom = state.sizes.filter(function(s){ return !used[s]; });
+  if(custom.length) html += '<div class="size-group"><span class="size-label">自定义</span><div class="size-chips">' + custom.map(renderChip).join('') + '</div></div>';
+  return html || '<span class="mhint">暂无尺码</span>';
 }
 function tagVal(type, obj){
   if(!obj) return '';
@@ -1775,7 +1809,7 @@ function doSeed(){
   toast('已载入 10 件示例');
 }
 function exportData(){
-  var data = { app:'衣记', version:5, exportedAt:new Date().toISOString(), items:state.items, cats:state.cats, colors:state.colors, sizes:state.sizes, batches:state.batches, accounts:state.accounts.slice(), account:state.account, user:state.user };
+  var data = { app:'衣记', version:6, exportedAt:new Date().toISOString(), items:state.items, cats:state.cats, colors:state.colors, sizes:state.sizes, batches:state.batches, accounts:state.accounts.slice(), account:state.account, user:state.user, sizeV17Migrated:!!state.sizeV17Migrated };
   var json = JSON.stringify(data, null, 2);
   var fileName = '衣记-备份-' + todayStr() + '.json';
   if(window.YijiNative && typeof window.YijiNative.saveBackup === 'function'){
@@ -1818,6 +1852,8 @@ function importData(input){
         var ss = data.sizes.filter(function(s){ return NAME_RE.test(String(s||'')); }).map(String);
         if(ss.length) state.sizes = ss;
       }
+      if(!data.sizeV17Migrated){ ensureDefaultSizes(); }
+      state.sizeV17Migrated = true;
       if(Array.isArray(data.batches)) state.batches = data.batches.map(normalizeBatch).filter(Boolean);
       if(Array.isArray(data.accounts) && data.accounts.length){
         state.accounts = data.accounts.filter(function(a){ return a && PHONE_RE.test(String(a.phone||'')); }).map(function(a){
@@ -1845,6 +1881,7 @@ function doClearAll(){
   state.cats = [...DEFAULT_CATS];
   state.colors = DEFAULT_COLORS.map(function(c){ return {name:c.name, hex:c.hex}; });
   state.sizes = [].concat(DEFAULT_SIZES);
+  state.sizeV17Migrated = true;
   ui.cat = 'all'; ui.batchDetail = null;
   save(); closeSheet(); render(); toast('已清空所有数据');
 }
@@ -2070,7 +2107,7 @@ function renderScanConfirm(){
   var d = scanState.draft;
   var cats = state.cats.map(function(c){ return '<button type="button" class="chip ' + (d.category===c?'on':'') + '" onclick="scanSetCat(\'' + esc(c) + '\')">' + esc(c) + '</button>'; }).join('');
   var colors = state.colors.map(function(c){ return '<button type="button" class="chip ' + (d.color===c.name?'on':'') + '" onclick="scanSetColor(\'' + esc(c.name) + '\')"><i class="dot" style="background:' + safeHex(c.hex) + '"></i>' + esc(c.name) + '</button>'; }).join('');
-  var sizes = state.sizes.map(function(s){ return '<button type="button" class="chip ' + (d.size===s?'on':'') + '" onclick="scanSetSize(\'' + esc(s) + '\')">' + esc(s) + '</button>'; }).join('');
+  var sizes = sizeGroupHTML(function(s){ return '<button type="button" class="chip ' + (d.size===s?'on':'') + '" onclick="scanSetSize(\'' + esc(s) + '\')">' + esc(s) + '</button>'; });
   var profit = parseMoney(d.price) - parseMoney(d.cost);
   var found = '<div class="recog-found"><h4>识别到的信息</h4>' +
     '<div class="rf-row"><span>图片</span><b>' + (d.photo ? '已读取' : '无') + '</b></div>' +
@@ -2088,7 +2125,7 @@ function renderScanConfirm(){
       '<div class="field"><label>名称</label><input class="text-input" maxlength="20" placeholder="如：短款羽绒服" value="' + esc(d.name) + '" oninput="scanState.draft.name=this.value"></div>' +
       '<div class="field"><label>类别</label><div class="chips">' + cats + '</div></div>' +
       '<div class="field"><label>颜色</label><div class="chips">' + colors + '</div></div>' +
-      '<div class="field"><label>尺码</label><div class="chips">' + sizes + '</div></div>' +
+      '<div class="field"><label>尺码</label><div class="size-groups">' + sizes + '</div></div>' +
       '<div class="row2">' +
         '<div class="field" style="margin-bottom:0"><label>进价</label><div class="money-input"><span>¥</span><input id="scanCost" inputmode="decimal" placeholder="0" value="' + esc(d.cost) + '" oninput="scanState.draft.cost=this.value;scanProfit()"></div></div>' +
         '<div class="field" style="margin-bottom:0"><label>售价</label><div class="money-input"><span>¥</span><input id="scanPrice" inputmode="decimal" placeholder="0" value="' + esc(d.price) + '" oninput="scanState.draft.price=this.value;scanProfit()"></div></div>' +
@@ -2191,8 +2228,7 @@ function batchTagToolHTML(idx, type){
 function batchTagChipsHTML(idx, type, l){
   var t = ui.batchTagTool || {};
   var active = t.idx === idx && t.type === type && (t.mode === 'del' || t.mode === 'edit');
-  var list = tagList(type);
-  return list.map(function(x){
+  var renderChip = function(x){
     var name = type === 'color' ? x.name : x;
     var hex = type === 'color' ? x.hex : '';
     var cls = active
@@ -2205,7 +2241,8 @@ function batchTagChipsHTML(idx, type, l){
         : ("batchSet(" + idx + ",'" + type + "','" + esc(name) + "')"));
     var dot = type === 'color' ? '<i class="dot" style="background:' + safeHex(hex) + '"></i>' : '';
     return '<button type="button" class="chip ' + cls + '" onclick="' + act + '">' + dot + esc(name) + '</button>';
-  }).join('');
+  };
+  return type === 'size' ? sizeGroupHTML(renderChip) : tagList(type).map(renderChip).join('');
 }
 function batchTagToolSave(){
   var t = ui.batchTagTool; if(!t || !t.mode) return;
@@ -2239,7 +2276,7 @@ function renderBatch(){
       '<div class="field" style="margin-bottom:8px"><label>名称</label><input class="text-input" maxlength="20" placeholder="选填，如：短款羽绒服" value="' + esc(l.name) + '" oninput="batchSet(' + idx + ',\'name\',this.value)"></div>' +
       '<div class="field" style="margin-bottom:8px"><div class="label-row"><label>类别</label><span style="display:flex;gap:8px"><button type="button" class="label-link" onclick="batchTagToolOpen(' + idx + ',\'cat\',\'add\')">＋增</button><button type="button" class="label-link" onclick="batchTagToolOpen(' + idx + ',\'cat\',\'edit\')">改</button><button type="button" class="label-link" onclick="batchTagToolOpen(' + idx + ',\'cat\',\'del\')">删</button></span></div><div class="chips">' + batchTagChipsHTML(idx, 'cat', l) + '</div>' + batchTagToolHTML(idx, 'cat') + '</div>' +
       '<div class="field" style="margin-bottom:8px"><div class="label-row"><label>颜色</label><span style="display:flex;gap:8px"><button type="button" class="label-link" onclick="batchTagToolOpen(' + idx + ',\'color\',\'add\')">＋增</button><button type="button" class="label-link" onclick="batchTagToolOpen(' + idx + ',\'color\',\'edit\')">改</button><button type="button" class="label-link" onclick="batchTagToolOpen(' + idx + ',\'color\',\'del\')">删</button></span></div><div class="chips">' + batchTagChipsHTML(idx, 'color', l) + '</div>' + batchTagToolHTML(idx, 'color') + '</div>' +
-      '<div class="field" style="margin-bottom:8px"><div class="label-row"><label>尺码</label><span style="display:flex;gap:8px"><button type="button" class="label-link" onclick="batchTagToolOpen(' + idx + ',\'size\',\'add\')">＋增</button><button type="button" class="label-link" onclick="batchTagToolOpen(' + idx + ',\'size\',\'edit\')">改</button><button type="button" class="label-link" onclick="batchTagToolOpen(' + idx + ',\'size\',\'del\')">删</button></span></div><div class="chips">' + batchTagChipsHTML(idx, 'size', l) + '</div>' + batchTagToolHTML(idx, 'size') + '</div>' +
+      '<div class="field" style="margin-bottom:8px"><div class="label-row"><label>尺码</label><span style="display:flex;gap:8px"><button type="button" class="label-link" onclick="batchTagToolOpen(' + idx + ',\'size\',\'add\')">＋增</button><button type="button" class="label-link" onclick="batchTagToolOpen(' + idx + ',\'size\',\'edit\')">改</button><button type="button" class="label-link" onclick="batchTagToolOpen(' + idx + ',\'size\',\'del\')">删</button></span></div><div class="size-groups">' + batchTagChipsHTML(idx, 'size', l) + '</div>' + batchTagToolHTML(idx, 'size') + '</div>' +
       '<div class="row2">' +
         '<div class="field" style="margin-bottom:0"><label>进价</label><div class="money-input"><span>¥</span><input inputmode="decimal" placeholder="0" value="' + esc(l.cost) + '" oninput="batchSet(' + idx + ',\'cost\',this.value)"></div></div>' +
         '<div class="field" style="margin-bottom:0"><label>售价</label><div class="money-input"><span>¥</span><input inputmode="decimal" placeholder="0" value="' + esc(l.price) + '" oninput="batchSet(' + idx + ',\'price\',this.value)"></div></div>' +
@@ -2280,6 +2317,7 @@ function renderBatch(){
 }
 function batchSet(idx, key, val){
   var l = ui.batch.lines[idx]; if(!l) return;
+  if(key === 'cat') key = 'category';
   l[key] = (key === 'qty') ? String(val).replace(/[^\d]/g,'').slice(0,3) : val;
   if(key === 'cost' || key === 'price' || key === 'qty') renderBatchKeepFocus(idx, key);
   else if(key === 'category' || key === 'size') renderBatch();
@@ -2393,7 +2431,7 @@ function meHTML(){
     '<div class="mcard" style="margin-top:12px"><h3 style="margin-bottom:6px">账户说明</h3>' +
       '<p class="mhint" style="margin:0">账号只保存在这台设备上，不上传服务器。换设备需重新注册；业务数据（衣服、购买记录）与账号无关，始终保存在本机。</p>' +
     '</div>' +
-    '<p class="ver">衣记 v1.6 · 图片识别 · 多件购买 · 账户保护</p>';
+    '<p class="ver">衣记 v1.7 · 图片识别 · 多件购买 · 账户保护</p>';
 }
 function openAuth(){
   ui.authMode = 'password';
