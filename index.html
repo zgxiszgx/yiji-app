@@ -182,6 +182,9 @@
   .chip.delm{border-color:var(--red);background:var(--red-soft);color:var(--red)}
   .chip.delm::after{content:'×';font-weight:700;margin-left:2px}
   .chip.delm.sel{background:var(--red);border-color:var(--red);color:#fff}
+  .chip.editm{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
+  .chip.editm::after{content:'✎';font-weight:700;margin-left:2px}
+  .chip.editm.sel{background:var(--accent);border-color:var(--accent);color:#fff}
   .del-strip{display:flex;align-items:center;gap:8px;background:var(--red-soft);border:1px solid #F3C9C0;border-radius:11px;padding:8px 10px;margin-top:8px;font-size:12px;color:var(--ink-2)}
   .del-strip .grow{flex:1;min-width:0}
   .del-strip b{color:var(--red)}
@@ -498,10 +501,11 @@ var state = {
   colors: DEFAULT_COLORS.map(function(c){return {name:c.name, hex:c.hex};}),
   sizes: [...DEFAULT_SIZES],
   batches: [],
+  accounts: [],
   account: null,
   user: null
 };
-var ui = { tab:'inventory', status:'stock', cat:'all', statsMode:'month', anchor:new Date(), formAdd:null, searchOpen:false, q:'', batch:null, authMode:'password', batchDetail:null };
+var ui = { tab:'inventory', status:'stock', cat:'all', statsMode:'month', anchor:new Date(), formAdd:null, searchOpen:false, q:'', batch:null, batchTagTool:null, batchQuery:'', authMode:'password', batchDetail:null };
 var draft = null;
 var mini = null;
 var tagDraft = null;
@@ -630,6 +634,7 @@ function normalizeItem(it){
   it.soldAt = String(it.soldAt || '');
   it.createdAt = Number(it.createdAt) || Date.now();
   it.batchId = String(it.batchId || '');
+  it.batchLineId = String(it.batchLineId || '');
   it.qty = Math.max(1, Math.floor(Number(it.qty) || 1));
   it.barcode = String(it.barcode || '');
   if(it.recognized && typeof it.recognized === 'object'){
@@ -649,6 +654,7 @@ function normalizeBatch(b){
   if(!Array.isArray(b.items)) b.items = [];
   b.items = b.items.filter(function(x){ return x && typeof x === 'object'; }).map(function(x){
     return {
+      lineId: String(x.lineId || uid()),
       name: String(x.name || '').slice(0,20),
       category: state.cats.indexOf(x.category) >= 0 ? x.category : state.cats[0],
       color: String(x.color || '黑'),
@@ -660,6 +666,7 @@ function normalizeBatch(b){
   });
   b.totalCost = n2(b.totalCost);
   b.totalPrice = n2(b.totalPrice);
+  b.manualTotal = !!b.manualTotal;
   b.note = String(b.note || '').slice(0,60);
   b.createdAt = Number(b.createdAt) || Date.now();
   return b;
@@ -687,7 +694,17 @@ function loadState(){
         if(!state.colors.length) state.colors = DEFAULT_COLORS.map(function(c){return {name:c.name, hex:c.hex};});
         if(!state.sizes.length) state.sizes = [...DEFAULT_SIZES];
         if(Array.isArray(saved.batches)) state.batches = saved.batches.map(normalizeBatch).filter(Boolean);
-        if(saved.account && typeof saved.account === 'object') state.account = saved.account;
+        if(Array.isArray(saved.accounts) && saved.accounts.length){
+          state.accounts = saved.accounts.filter(function(a){ return a && PHONE_RE.test(String(a.phone||'')); }).map(function(a){
+            return { phone:String(a.phone), salt:String(a.salt||'yiji'), hash:String(a.hash||''), createdAt:Number(a.createdAt)||Date.now() };
+          });
+        }
+        if(saved.account && typeof saved.account === 'object'){
+          state.account = saved.account;
+          if(PHONE_RE.test(String(saved.account.phone||'')) && !state.accounts.some(function(a){ return a.phone === saved.account.phone; })){
+            state.accounts.push({ phone:saved.account.phone, salt:String(saved.account.salt||'yiji'), hash:String(saved.account.hash||''), createdAt:Date.now() });
+          }
+        }
         if(saved.user && typeof saved.user === 'object') state.user = saved.user;
       }
     });
@@ -1071,7 +1088,7 @@ function manageHTML(){
       '<button class="mrow" onclick="seedDemo()"><div><b>载入示例数据</b><span>10 件示例衣服，先看看效果</span></div>' + ICON.chev + '</button>' +
       '<button class="mrow danger" onclick="askClear()"><div><b>清空所有数据</b><span>恢复为初始状态</span></div>' + ICON.chev + '</button>' +
     '</div>' +
-    '<p class="ver">衣记 v1.5 · 数据只保存在这台手机上</p>';
+    '<p class="ver">衣记 v1.6 · 数据只保存在这台手机上</p>';
 }
 
 /* ================= 详情 ================= */
@@ -1178,9 +1195,60 @@ function askDeleteItem(id){
     '</div>'
   );
 }
+function recalcBatchTotals(b){
+  if(!b || !Array.isArray(b.items)) return;
+  b.totalCost = n2(sum(b.items.map(function(l){ return n2(l.cost) * Math.max(1, parseInt(l.qty,10)||1); })));
+  b.totalPrice = n2(sum(b.items.map(function(l){ return n2(l.price) * Math.max(1, parseInt(l.qty,10)||1); })));
+}
+function syncBatchAfterItemDelete(item){
+  if(!item || !item.batchId) return false;
+  var b = state.batches.find(function(x){ return x.id === item.batchId; });
+  if(!b || !Array.isArray(b.items)) return false;
+  var line = item.batchLineId ? b.items.find(function(l){ return l.lineId === item.batchLineId; }) : null;
+  if(!line){
+    line = b.items.find(function(l){
+      return l.category === item.category && l.name === item.name && l.color === item.color &&
+        l.size === item.size && Math.abs(n2(l.cost) - n2(item.cost)) < 0.01 && Math.abs(n2(l.price) - n2(item.price)) < 0.01;
+    });
+  }
+  if(!line){
+    line = b.items.find(function(l){
+      return l.category === item.category && l.name === item.name && l.color === item.color &&
+        l.size === item.size && Math.abs(n2(l.cost) - n2(item.cost)) < 0.01;
+    });
+  }
+  if(!line){
+    line = b.items.find(function(l){
+      return l.category === item.category && l.color === item.color && l.size === item.size && Math.abs(n2(l.cost) - n2(item.cost)) < 0.01;
+    });
+  }
+  if(!line) return false;
+  var unitCost = n2(line.cost), unitPrice = n2(line.price);
+  var qty = Math.max(0, (parseInt(line.qty,10)||1) - 1);
+  if(qty > 0){
+    line.qty = qty;
+  } else {
+    b.items = b.items.filter(function(l){ return l !== line; });
+  }
+  if(!b.items.length){
+    state.batches = state.batches.filter(function(x){ return x.id !== b.id; });
+    return true;
+  }
+  if(b.manualTotal){
+    b.totalCost = n2(Math.max(0, n2(b.totalCost) - unitCost));
+    b.totalPrice = n2(Math.max(0, n2(b.totalPrice) - unitPrice));
+  } else {
+    recalcBatchTotals(b);
+  }
+  return true;
+}
 function deleteItem(id){
+  var item = state.items.find(function(x){ return x.id === id; });
+  if(!item) return;
+  var synced = syncBatchAfterItemDelete(item);
   state.items = state.items.filter(function(x){ return x.id !== id; });
-  save(); closeSheet(); render(); toast('已删除');
+  save(); closeSheet(); render();
+  toast(synced ? '已删除，购买记录已同步' : '已删除');
 }
 
 /* ================= 添加 / 修改表单 ================= */
@@ -1372,32 +1440,7 @@ function formAddCatDone(){
   save(); renderForm(); toast('已添加类别「' + name + '」');
 }
 function performDeleteTag(type, name){
-  var label = TAG_LABEL[type];
-  if(tagList(type).length <= 1) return {ok:false, msg:'至少保留一个' + label};
-  var used = tagUsage(type, name);
-  var destName = '';
-  if(type === 'cat'){
-    destName = state.cats.find(function(x){ return x !== name; }) || '';
-    state.cats = state.cats.filter(function(x){ return x !== name; });
-    state.items.forEach(function(it){ if(it.category === name) it.category = destName; });
-    if(ui.cat === name) ui.cat = 'all';
-  } else if(type === 'color'){
-    var dc = state.colors.find(function(c){ return c.name !== name; }) || {name:'', hex:'#CCCCCC'};
-    destName = dc.name;
-    var oldHex = (state.colors.find(function(c){ return c.name === name; }) || {}).hex;
-    state.colors = state.colors.filter(function(c){ return c.name !== name; });
-    state.items.forEach(function(it){
-      if(it.color === name){
-        it.color = dc.name; it.colorHex = dc.hex;
-        if(oldHex && it.photo === photoUrl(it.category, oldHex)) it.photo = '';
-      }
-    });
-  } else {
-    destName = state.sizes.find(function(x){ return x !== name; }) || '';
-    state.sizes = state.sizes.filter(function(x){ return x !== name; });
-    state.items.forEach(function(it){ if(it.size === name) it.size = destName; });
-  }
-  return {ok:true, msg:'已删除' + label + '「' + name + '」' + (used ? '，' + used + ' 件衣服改为「' + destName + '」' : '')};
+  return applyDeleteTag(type, name);
 }
 function formAddColorDone(){
   var name = String(draft._newColor || '').trim();
@@ -1505,6 +1548,80 @@ function tagList(type){
   if(type === 'color') return state.colors;
   return state.sizes;
 }
+function tagVal(type, obj){
+  if(!obj) return '';
+  return type === 'cat' ? obj.category : (type === 'color' ? obj.color : obj.size);
+}
+function tagSet(type, obj, name, hex){
+  if(!obj) return;
+  if(type === 'cat') obj.category = name;
+  else if(type === 'color'){ obj.color = name; obj.colorHex = safeHex(hex); }
+  else obj.size = name;
+}
+function tagTargets(){
+  var arr = [];
+  (state.items || []).forEach(function(x){ arr.push(x); });
+  (state.batches || []).forEach(function(b){ (b.items || []).forEach(function(x){ arr.push(x); }); });
+  if(ui.batch && Array.isArray(ui.batch.lines)) ui.batch.lines.forEach(function(x){ arr.push(x); });
+  if(draft) arr.push(draft);
+  return arr;
+}
+function applyAddTag(type, name, hex){
+  var list = tagList(type);
+  var dup = (type === 'color') ? list.some(function(c){ return c.name === name; }) : list.indexOf(name) >= 0;
+  if(dup) return {ok:false, msg:'已经有「' + name + '」这个' + TAG_LABEL[type] + '了'};
+  if(type === 'color') list.push({name:name, hex:safeHex(hex)});
+  else list.push(name);
+  return {ok:true, msg:'已添加' + TAG_LABEL[type] + '「' + name + '」'};
+}
+function applyRenameTag(type, oldName, newName, hex){
+  var list = tagList(type);
+  var dup = (type === 'color')
+    ? list.some(function(c){ return c.name === newName && c.name !== oldName; })
+    : list.some(function(x){ return x === newName && x !== oldName; });
+  if(dup) return {ok:false, msg:'已经有「' + newName + '」这个' + TAG_LABEL[type] + '了'};
+  var oldHex = '';
+  if(type === 'color'){
+    var oldObj = list.find(function(c){ return c.name === oldName; });
+    oldHex = oldObj ? oldObj.hex : '';
+    list = list.map(function(c){ return c.name === oldName ? {name:newName, hex:safeHex(hex)} : c; });
+    if(type === 'color') state.colors = list;
+  } else if(type === 'cat') state.cats = list.map(function(x){ return x === oldName ? newName : x; });
+  else state.sizes = list.map(function(x){ return x === oldName ? newName : x; });
+  tagTargets().forEach(function(obj){
+    if(tagVal(type, obj) !== oldName) return;
+    tagSet(type, obj, newName, hex);
+    if(type === 'color' && obj.photo && oldHex && obj.photo === photoUrl(obj.category || (draft && draft.category) || '', oldHex)) obj.photo = '';
+  });
+  if(type === 'cat' && ui.cat === oldName) ui.cat = newName;
+  return {ok:true, msg:'已修改' + TAG_LABEL[type] + '「' + oldName + '」→「' + newName + '」'};
+}
+function applyDeleteTag(type, name){
+  var list = tagList(type);
+  if(list.length <= 1) return {ok:false, msg:'至少保留一个' + TAG_LABEL[type]};
+  var used = tagUsage(type, name);
+  var destName = '';
+  var destHex = '';
+  if(type === 'cat'){
+    destName = list.find(function(x){ return x !== name; }) || '';
+    state.cats = list.filter(function(x){ return x !== name; });
+  } else if(type === 'color'){
+    var dc = list.find(function(c){ return c.name !== name; }) || {name:'', hex:'#CCCCCC'};
+    destName = dc.name; destHex = dc.hex;
+    var oldHex = (list.find(function(c){ return c.name === name; }) || {}).hex;
+    state.colors = list.filter(function(c){ return c.name !== name; });
+  } else {
+    destName = list.find(function(x){ return x !== name; }) || '';
+    state.sizes = list.filter(function(x){ return x !== name; });
+  }
+  tagTargets().forEach(function(obj){
+    if(tagVal(type, obj) !== name) return;
+    tagSet(type, obj, destName, destHex);
+    if(type === 'color' && obj.photo && oldHex && obj.photo === photoUrl(obj.category || (draft && draft.category) || '', oldHex)) obj.photo = '';
+  });
+  if(type === 'cat' && ui.cat === name) ui.cat = 'all';
+  return {ok:true, msg:'已删除' + TAG_LABEL[type] + '「' + name + '」' + (used ? '，' + used + ' 件改为「' + destName + '」' : '')};
+}
 function openTagForm(type, oldName){
   var editing = typeof oldName === 'string';
   var cur = editing ? oldName : '';
@@ -1557,34 +1674,11 @@ function saveTag(){
   var label = TAG_LABEL[d.type];
   if(!name){ toast('请填写' + label + '名称'); return; }
   if(!NAME_RE.test(name)){ toast('名称限 1–6 位中文、字母或数字'); return; }
-  var list = tagList(d.type);
-  var dup = (d.type === 'color')
-    ? state.colors.some(function(c){ return c.name === name && c.name !== d.oldName; })
-    : list.some(function(x){ return x === name && x !== d.oldName; });
-  if(dup){ toast('已经有「' + name + '」这个' + label + '了'); return; }
-  var isEdit = !!d.oldName;
-  var hex = safeHex(d.hex);
-  if(!isEdit){
-    if(d.type === 'color') state.colors.push({name:name, hex:hex});
-    else list.push(name);
-    save(); closeSheet(); render(); toast('已添加' + label + '「' + name + '」');
-    return;
-  }
-  var old = d.oldName;
-  if(d.type === 'cat'){
-    state.cats = state.cats.map(function(x){ return x === old ? name : x; });
-    state.items.forEach(function(it){ if(it.category === old) it.category = name; });
-    if(ui.cat === old) ui.cat = name;
-  } else if(d.type === 'color'){
-    state.colors = state.colors.map(function(c){ return c.name === old ? {name:name, hex:hex} : c; });
-    state.items.forEach(function(it){
-      if(it.color === old){ it.color = name; it.colorHex = hex; }
-    });
-  } else {
-    state.sizes = state.sizes.map(function(x){ return x === old ? name : x; });
-    state.items.forEach(function(it){ if(it.size === old) it.size = name; });
-  }
-  save(); closeSheet(); render(); toast('已修改' + label + '「' + old + '」→「' + name + '」');
+  var res = d.oldName
+    ? applyRenameTag(d.type, d.oldName, name, safeHex(d.hex))
+    : applyAddTag(d.type, name, safeHex(d.hex));
+  if(!res.ok){ toast(res.msg); return; }
+  save(); closeSheet(); render(); toast(res.msg);
 }
 function askDelTag(type, name){
   var label = TAG_LABEL[type];
@@ -1681,7 +1775,7 @@ function doSeed(){
   toast('已载入 10 件示例');
 }
 function exportData(){
-  var data = { app:'衣记', version:4, exportedAt:new Date().toISOString(), items:state.items, cats:state.cats, colors:state.colors, sizes:state.sizes, batches:state.batches, account:state.account, user:state.user };
+  var data = { app:'衣记', version:5, exportedAt:new Date().toISOString(), items:state.items, cats:state.cats, colors:state.colors, sizes:state.sizes, batches:state.batches, accounts:state.accounts.slice(), account:state.account, user:state.user };
   var json = JSON.stringify(data, null, 2);
   var fileName = '衣记-备份-' + todayStr() + '.json';
   if(window.YijiNative && typeof window.YijiNative.saveBackup === 'function'){
@@ -1725,7 +1819,17 @@ function importData(input){
         if(ss.length) state.sizes = ss;
       }
       if(Array.isArray(data.batches)) state.batches = data.batches.map(normalizeBatch).filter(Boolean);
-      if(data.account && typeof data.account === 'object') state.account = data.account;
+      if(Array.isArray(data.accounts) && data.accounts.length){
+        state.accounts = data.accounts.filter(function(a){ return a && PHONE_RE.test(String(a.phone||'')); }).map(function(a){
+          return { phone:String(a.phone), salt:String(a.salt||'yiji'), hash:String(a.hash||''), createdAt:Number(a.createdAt)||Date.now() };
+        });
+      }
+      if(data.account && typeof data.account === 'object'){
+        state.account = data.account;
+        if(PHONE_RE.test(String(data.account.phone||'')) && !state.accounts.some(function(a){ return a.phone === data.account.phone; })){
+          state.accounts.push({ phone:data.account.phone, salt:String(data.account.salt||'yiji'), hash:String(data.account.hash||''), createdAt:Date.now() });
+        }
+      }
       if(data.user && typeof data.user === 'object') state.user = data.user;
       if(ui.cat !== 'all' && state.cats.indexOf(ui.cat) < 0) ui.cat = 'all';
       save(); closeSheet(); render();
@@ -1755,10 +1859,13 @@ function askClear(){
     '</div>'
   );
 }
+function currentAccount(){
+  var phone = String((state.user && state.user.phone) || (state.account && state.account.phone) || '');
+  return phone ? findAccount(phone) : null;
+}
 function clearGuard(){
-  var hasPW = !!(state.account && state.account.hash);
-  var logged = !!(state.user && state.user.phone);
-  var usePW = hasPW && logged && state.account.phone === state.user.phone;
+  var acc = currentAccount();
+  var usePW = !!(acc && acc.hash);
   ui.guardMode = usePW ? 'password' : 'code';
   renderGuard();
 }
@@ -1768,7 +1875,7 @@ function renderGuard(){
     '<button class="' + (mode==='password'?'on':'') + '" onclick="ui.guardMode=\'password\';renderGuard()">账户密码</button>' +
     '<button class="' + (mode==='code'?'on':'') + '" onclick="ui.guardMode=\'code\';renderGuard()">短信验证码</button>' +
   '</div>';
-  var canPW = !!(state.account && state.account.hash);
+  var canPW = !!currentAccount() && !!currentAccount().hash;
   var form;
   if(mode === 'password'){
     form = canPW ? (
@@ -1808,8 +1915,9 @@ function sendGuardCode(){
 }
 function guardCheckPassword(){
   var pw = String(($('guardPW')||{}).value || '');
-  if(!state.account || !state.account.hash){ toast('未设置密码'); return; }
-  if(state.account.hash !== hashPW(pw, state.account.salt)){ toast('密码错误，数据未删除'); return; }
+  var acc = currentAccount();
+  if(!acc || !acc.hash){ toast('未设置密码'); return; }
+  if(acc.hash !== hashPW(pw, acc.salt)){ toast('密码错误，数据未删除'); return; }
   doClearAll();
 }
 function guardCheckCode(){
@@ -2023,6 +2131,7 @@ function scanConfirmSave(){
 /* ================= v1.4：一次购买多件 ================= */
 function batchNewLine(){
   return {
+    lineId: uid(),
     name:'', category: state.cats[0], color: state.colors[0] ? state.colors[0].name : '黑',
     colorHex: state.colors[0] ? state.colors[0].hex : '#262626',
     size: state.sizes[0] || '均码', cost:'', price:'', qty:1
@@ -2030,6 +2139,7 @@ function batchNewLine(){
 }
 function openBatch(){
   ui.batch = { lines:[ batchNewLine() ], note:'', totalCost:'', totalPrice:'', manualTotal:false };
+  batchTagToolReset();
   renderBatch();
 }
 function batchCalc(){
@@ -2038,19 +2148,98 @@ function batchCalc(){
   var p = sum(b.lines.map(function(l){ return parseMoney(l.price) * Math.max(1,parseInt(l.qty,10)||1); }));
   return { cost:n2(c), price:n2(p), profit:n2(p-c) };
 }
+function batchTagToolReset(){ ui.batchTagTool = { idx:-1, type:'', mode:'', target:'', name:'', hex:'#C29B76' }; }
+function batchTagToolOpen(idx, type, mode){
+  var l = ui.batch.lines[idx]; if(!l) return;
+  var cur = tagVal(type, l);
+  ui.batchTagTool = { idx:idx, type:type, mode:ui.batchTagTool && ui.batchTagTool.idx===idx && ui.batchTagTool.type===type && ui.batchTagTool.mode===mode ? '' : mode, target:'', name:'', hex: safeHex(mode==='color' ? l.colorHex : '#C29B76') };
+  renderBatch();
+}
+function batchTagToolCancel(){ batchTagToolReset(); renderBatch(); }
+function batchTagPick(idx, type, name, hex){
+  var t = ui.batchTagTool || {};
+  if(t.idx === idx && t.type === type && (t.mode === 'del' || t.mode === 'edit')){
+    t.target = name; t.name = name; t.hex = safeHex(hex || '#C29B76');
+    renderBatch();
+    return;
+  }
+  if(type === 'color'){
+    var c = state.colors.find(function(x){ return x.name === name; });
+    if(c) batchSetColor(idx, name);
+  } else batchSet(idx, type, name);
+}
+function batchTagToolHTML(idx, type){
+  var t = ui.batchTagTool || {};
+  if(t.idx !== idx || t.type !== type || !t.mode) return '';
+  var editing = t.mode === 'edit';
+  if(t.mode === 'del'){
+    return '<div class="del-strip"><span class="grow">' + (t.target ? '删除「' + esc(t.target) + '」？会同步更新库存和购买记录' : '点一个' + TAG_LABEL[type] + '选择要删除的项') + '</span>' +
+      '<button type="button" class="del-no" onclick="batchTagToolCancel()">取消</button>' +
+      (t.target ? '<button type="button" class="del-ok" onclick="batchTagToolDelete()">确认删除</button>' : '') + '</div>';
+  }
+  var ph = editing ? '新' + TAG_LABEL[type] + '名称' : (type === 'cat' ? '如 针织 / 大衣' : (type === 'color' ? '如 杏色 / 雾蓝' : '如 XL / 2XL / 26'));
+  var colorInput = type === 'color'
+    ? '<input type="color" class="color-native" value="' + safeHex(t.hex) + '" oninput="ui.batchTagTool.hex=this.value">' : '';
+  return '<div class="mini-add">' +
+    (editing ? '<span class="mhint" style="margin:0;white-space:nowrap">改「' + esc(t.target || '') + '」为</span>' : '') +
+    '<input class="text-input" maxlength="6" placeholder="' + ph + '" value="' + esc(t.name || '') + '" oninput="ui.batchTagTool.name=this.value">' +
+    colorInput +
+    '<button type="button" class="mini-ok" onclick="batchTagToolSave()">' + (editing ? '保存' : '添加') + '</button>' +
+    '<button type="button" class="del-no" onclick="batchTagToolCancel()">取消</button>' +
+  '</div>' + (editing && !t.target ? '<p class="mhint" style="margin:6px 0 0">先在上方点一个' + TAG_LABEL[type] + '选择要修改的项</p>' : '');
+}
+function batchTagChipsHTML(idx, type, l){
+  var t = ui.batchTagTool || {};
+  var active = t.idx === idx && t.type === type && (t.mode === 'del' || t.mode === 'edit');
+  var list = tagList(type);
+  return list.map(function(x){
+    var name = type === 'color' ? x.name : x;
+    var hex = type === 'color' ? x.hex : '';
+    var cls = active
+      ? ((t.mode === 'del' ? 'delm' : 'editm') + (t.target === name ? ' sel' : ''))
+      : (tagVal(type, l) === name ? 'on' : '');
+    var act = active
+      ? ("batchTagPick(" + idx + ",'" + type + "','" + esc(name) + "','" + safeHex(hex) + "')")
+      : (type === 'color'
+        ? ("batchSetColor(" + idx + ",'" + esc(name) + "')")
+        : ("batchSet(" + idx + ",'" + type + "','" + esc(name) + "')"));
+    var dot = type === 'color' ? '<i class="dot" style="background:' + safeHex(hex) + '"></i>' : '';
+    return '<button type="button" class="chip ' + cls + '" onclick="' + act + '">' + dot + esc(name) + '</button>';
+  }).join('');
+}
+function batchTagToolSave(){
+  var t = ui.batchTagTool; if(!t || !t.mode) return;
+  if(t.mode === 'edit' && !t.target){ toast('请先点一个要修改的' + TAG_LABEL[t.type]); return; }
+  var name = String(t.name || '').trim();
+  if(!name){ toast('请填写' + TAG_LABEL[t.type] + '名称'); return; }
+  if(!NAME_RE.test(name)){ toast('名称限 1–6 位中文、字母或数字'); return; }
+  var res = t.mode === 'edit'
+    ? applyRenameTag(t.type, t.target, name, safeHex(t.hex))
+    : applyAddTag(t.type, name, safeHex(t.hex));
+  if(!res.ok){ toast(res.msg); return; }
+  if(t.mode === 'add' && ui.batch && ui.batch.lines[t.idx]){
+    tagSet(t.type, ui.batch.lines[t.idx], name, safeHex(t.hex));
+  }
+  batchTagToolReset(); save(); renderBatch(); toast(res.msg);
+}
+function batchTagToolDelete(){
+  var t = ui.batchTagTool; if(!t || !t.target) return;
+  var res = applyDeleteTag(t.type, t.target);
+  if(!res.ok){ toast(res.msg); return; }
+  batchTagToolReset(); save(); renderBatch(); toast(res.msg);
+}
 function renderBatch(){
   var b = ui.batch;
   var calc = batchCalc();
+  var prevSheet = document.querySelector('#sheetLayer.open .sheet');
+  var prevScroll = prevSheet ? prevSheet.scrollTop : 0;
   var lines = b.lines.map(function(l, idx){
-    var cats = state.cats.map(function(c){ return '<button type="button" class="chip ' + (l.category===c?'on':'') + '" onclick="batchSet(' + idx + ',\'category\',\'' + esc(c) + '\')">' + esc(c) + '</button>'; }).join('');
-    var colors = state.colors.map(function(c){ return '<button type="button" class="chip ' + (l.color===c.name?'on':'') + '" onclick="batchSetColor(' + idx + ',\'' + esc(c.name) + '\')"><i class="dot" style="background:' + safeHex(c.hex) + '"></i>' + esc(c.name) + '</button>'; }).join('');
-    var sizes = state.sizes.map(function(s){ return '<button type="button" class="chip ' + (l.size===s?'on':'') + '" onclick="batchSet(' + idx + ',\'size\',\'' + esc(s) + '\')">' + esc(s) + '</button>'; }).join('');
     return '<div class="batch-item">' +
       '<div class="batch-item-head"><b>第 ' + (idx+1) + ' 件</b>' + (b.lines.length>1 ? '<button onclick="batchRemove(' + idx + ')">删除</button>' : '') + '</div>' +
       '<div class="field" style="margin-bottom:8px"><label>名称</label><input class="text-input" maxlength="20" placeholder="选填，如：短款羽绒服" value="' + esc(l.name) + '" oninput="batchSet(' + idx + ',\'name\',this.value)"></div>' +
-      '<div class="field" style="margin-bottom:8px"><label>类别</label><div class="chips">' + cats + '</div></div>' +
-      '<div class="field" style="margin-bottom:8px"><label>颜色</label><div class="chips">' + colors + '</div></div>' +
-      '<div class="field" style="margin-bottom:8px"><label>尺码</label><div class="chips">' + sizes + '</div></div>' +
+      '<div class="field" style="margin-bottom:8px"><div class="label-row"><label>类别</label><span style="display:flex;gap:8px"><button type="button" class="label-link" onclick="batchTagToolOpen(' + idx + ',\'cat\',\'add\')">＋增</button><button type="button" class="label-link" onclick="batchTagToolOpen(' + idx + ',\'cat\',\'edit\')">改</button><button type="button" class="label-link" onclick="batchTagToolOpen(' + idx + ',\'cat\',\'del\')">删</button></span></div><div class="chips">' + batchTagChipsHTML(idx, 'cat', l) + '</div>' + batchTagToolHTML(idx, 'cat') + '</div>' +
+      '<div class="field" style="margin-bottom:8px"><div class="label-row"><label>颜色</label><span style="display:flex;gap:8px"><button type="button" class="label-link" onclick="batchTagToolOpen(' + idx + ',\'color\',\'add\')">＋增</button><button type="button" class="label-link" onclick="batchTagToolOpen(' + idx + ',\'color\',\'edit\')">改</button><button type="button" class="label-link" onclick="batchTagToolOpen(' + idx + ',\'color\',\'del\')">删</button></span></div><div class="chips">' + batchTagChipsHTML(idx, 'color', l) + '</div>' + batchTagToolHTML(idx, 'color') + '</div>' +
+      '<div class="field" style="margin-bottom:8px"><div class="label-row"><label>尺码</label><span style="display:flex;gap:8px"><button type="button" class="label-link" onclick="batchTagToolOpen(' + idx + ',\'size\',\'add\')">＋增</button><button type="button" class="label-link" onclick="batchTagToolOpen(' + idx + ',\'size\',\'edit\')">改</button><button type="button" class="label-link" onclick="batchTagToolOpen(' + idx + ',\'size\',\'del\')">删</button></span></div><div class="chips">' + batchTagChipsHTML(idx, 'size', l) + '</div>' + batchTagToolHTML(idx, 'size') + '</div>' +
       '<div class="row2">' +
         '<div class="field" style="margin-bottom:0"><label>进价</label><div class="money-input"><span>¥</span><input inputmode="decimal" placeholder="0" value="' + esc(l.cost) + '" oninput="batchSet(' + idx + ',\'cost\',this.value)"></div></div>' +
         '<div class="field" style="margin-bottom:0"><label>售价</label><div class="money-input"><span>¥</span><input inputmode="decimal" placeholder="0" value="' + esc(l.price) + '" oninput="batchSet(' + idx + ',\'price\',this.value)"></div></div>' +
@@ -2066,7 +2255,7 @@ function renderBatch(){
     '<div class="scrim" onclick="closeSheet()"></div>' +
     '<div class="sheet form-sheet"><div class="grab"></div>' +
       '<div class="sheet-head"><h2>一次购买多件</h2><button class="icon-btn" onclick="closeSheet()">' + ICON.close + '</button></div>' +
-      '<p class="field-note" style="margin-bottom:12px">这次买的所有衣服记成一条购买记录，下次再买会生成新的一条。明细会同步计入库存和统计。</p>' +
+      '<p class="field-note" style="margin-bottom:12px">类别、颜色、尺码都能增/改/删/选，修改会同步到库存和购买记录。这次买的所有衣服记成一条购买记录。</p>' +
       lines +
       '<button class="batch-add" onclick="batchAddLine()">＋ 再加一件</button>' +
       '<div class="batch-total">' +
@@ -2084,11 +2273,16 @@ function renderBatch(){
       '<button class="btn-primary" onclick="batchSave()">保存这次购买</button>' +
     '</div>'
   );
+  if(prevScroll){
+    var newSheet = document.querySelector('#sheetLayer.open .sheet');
+    if(newSheet) newSheet.scrollTop = prevScroll;
+  }
 }
 function batchSet(idx, key, val){
   var l = ui.batch.lines[idx]; if(!l) return;
   l[key] = (key === 'qty') ? String(val).replace(/[^\d]/g,'').slice(0,3) : val;
   if(key === 'cost' || key === 'price' || key === 'qty') renderBatchKeepFocus(idx, key);
+  else if(key === 'category' || key === 'size') renderBatch();
 }
 function batchSetColor(idx, name){
   var c = state.colors.find(function(x){ return x.name === name; });
@@ -2132,6 +2326,7 @@ function batchSave(){
   var now = Date.now();
   var lines = b.lines.map(function(l){
     return {
+      lineId:String(l.lineId || uid()),
       name:String(l.name||'').trim().slice(0,20), category:l.category,
       color:l.color, colorHex:safeHex(l.colorHex), size:l.size,
       cost:n2(parseMoney(l.cost)), price:n2(parseMoney(l.price)),
@@ -2143,16 +2338,17 @@ function batchSave(){
       state.items.unshift({
         id:uid(), category:l.category, name:l.name, color:l.color, colorHex:l.colorHex, size:l.size,
         cost:l.cost, price:l.price, photo:'', status:'stock', soldAt:'',
-        createdAt:now + Math.floor(Math.random()*1000), batchId:batchId, qty:1
+        createdAt:now + Math.floor(Math.random()*1000), batchId:batchId, batchLineId:l.lineId, qty:1
       });
     }
   });
   state.batches.unshift({
-    id:batchId, items:lines, totalCost:totalCost, totalPrice:totalPrice,
+    id:batchId, items:lines, totalCost:totalCost, totalPrice:totalPrice, manualTotal:!!b.manualTotal,
     note:String(b.note||'').trim().slice(0,60), createdAt:now
   });
   save(); closeSheet(); render();
-  toast('已记录这次购买：' + lines.length + ' 件');
+  var created = lines.reduce(function(a,l){ return a + l.qty; }, 0);
+  toast('已记录这次购买：' + created + ' 件');
 }
 function toggleBatchDetail(id){
   ui.batchDetail = (ui.batchDetail === id) ? null : id;
@@ -2161,22 +2357,31 @@ function toggleBatchDetail(id){
 function openBatchDetailFromStats(id){ toggleBatchDetail(id); }
 
 /* ================= v1.4：我的 / 登录 ================= */
+function findAccount(phone){
+  return state.accounts.find(function(a){ return a.phone === phone; }) || null;
+}
+function maskedPhone(p){ return String(p).slice(0,3) + '****' + String(p).slice(7); }
 function meHTML(){
   var u = state.user;
   var logged = !!(u && u.phone);
   var hero = logged ? (
     '<div class="me-hero"><div class="mh-top">' +
       '<div class="me-avatar">' + ICON.user + '</div>' +
-      '<div><div class="mh-name">' + esc(u.phone.slice(0,3) + '****' + u.phone.slice(7)) + '</div>' +
-      '<div class="mh-sub">已登录 · 衣记会员</div></div>' +
+      '<div><div class="mh-name">' + esc(maskedPhone(u.phone)) + '</div>' +
+      '<div class="mh-sub">已登录 · 衣记账户</div></div>' +
     '</div>' +
-    '<button class="mh-btn" onclick="askLogout()">退出登录</button></div>'
+    '<div style="display:flex;gap:8px;margin-top:14px">' +
+      '<button class="mh-btn" style="flex:1" onclick="openAccountSwitch()">切换账号</button>' +
+      '<button class="mh-btn" style="flex:1" onclick="openChangePW()">修改密码</button>' +
+      '<button class="mh-btn" style="flex:1" onclick="askLogout()">退出</button>' +
+    '</div></div>'
   ) : (
     '<div class="me-hero"><div class="mh-top">' +
       '<div class="me-avatar">' + ICON.user + '</div>' +
-      '<div><div class="mh-name">未登录</div><div class="mh-sub">登录后可使用密码保护清空操作</div></div>' +
+      '<div><div class="mh-name">未登录</div><div class="mh-sub">登录后可用密码保护清空操作</div></div>' +
     '</div>' +
-    '<button class="mh-btn" onclick="openAuth()">手机号登录 / 注册</button></div>'
+    '<button class="mh-btn" style="margin-top:14px" onclick="openAuth()">手机号登录</button>' +
+    '<button class="mh-btn" style="margin-top:8px;background:transparent;color:#fff;border:1px solid rgba(255,255,255,.4)" onclick="openRegister()">注册新账号</button></div>'
   );
   var batchCount = state.batches.length;
   return '<header class="page-head"><div><div class="eyebrow">账户中心</div><h1>我的</h1></div></header>' +
@@ -2185,10 +2390,15 @@ function meHTML(){
       '<h3 style="margin-bottom:6px">购买记录</h3>' +
       '<button class="mrow" onclick="openBatchList()"><div><b>多件购买记录</b><span>' + batchCount + ' 条记录</span></div>' + ICON.chev + '</button>' +
     '</div>' +
-    '<p class="ver">衣记 v1.5 · 图片识别 · 多件购买 · 账户保护</p>';
+    '<div class="mcard" style="margin-top:12px"><h3 style="margin-bottom:6px">账户说明</h3>' +
+      '<p class="mhint" style="margin:0">账号只保存在这台设备上，不上传服务器。换设备需重新注册；业务数据（衣服、购买记录）与账号无关，始终保存在本机。</p>' +
+    '</div>' +
+    '<p class="ver">衣记 v1.6 · 图片识别 · 多件购买 · 账户保护</p>';
 }
 function openAuth(){
   ui.authMode = 'password';
+  ui.authPhone = (state.user && state.user.phone) || '';
+  ui.authPW = '';
   renderAuth();
 }
 function renderAuth(){
@@ -2199,14 +2409,15 @@ function renderAuth(){
   '</div>';
   var form = mode === 'password' ? (
     '<div class="field"><label>手机号</label><input class="text-input" id="authPhone" inputmode="numeric" maxlength="11" placeholder="11 位手机号" value="' + esc(ui.authPhone || '') + '" oninput="ui.authPhone=this.value"></div>' +
-    '<div class="field"><label>密码</label><input class="text-input" id="authPW" type="password" placeholder="至少 6 位" value="' + esc(ui.authPW || '') + '" oninput="ui.authPW=this.value"></div>' +
-    '<button class="btn-primary" onclick="doAuthPassword()">登录 / 注册</button>' +
-    '<p class="demo-note">没有账号？输入手机号和密码即自动注册。密码只存哈希，不明文保存。</p>'
+    '<div class="field"><label>密码</label><input class="text-input" id="authPW" type="password" placeholder="登录密码" value="' + esc(ui.authPW || '') + '" oninput="ui.authPW=this.value"></div>' +
+    '<button class="btn-primary" onclick="doAuthPassword()">登录</button>' +
+    '<button class="btn-soft" style="width:100%;margin-top:10px" onclick="openRegister()">没有账号？注册</button>' +
+    '<p class="demo-note">密码只存哈希，不明文保存。忘记密码可用验证码登录后在「我的」里重设。</p>'
   ) : (
     '<div class="field"><label>手机号</label><input class="text-input" id="authPhone" inputmode="numeric" maxlength="11" placeholder="11 位手机号" value="' + esc(ui.authPhone || '') + '" oninput="ui.authPhone=this.value"></div>' +
     '<div class="field"><label>验证码</label><div class="code-row"><input class="text-input" id="authCode" inputmode="numeric" maxlength="6" placeholder="6 位验证码"><button class="code-btn" id="codeBtn" onclick="sendCode()">获取验证码</button></div></div>' +
     '<button class="btn-primary" onclick="doAuthCode()">登录 / 注册</button>' +
-    '<p class="demo-note" id="codeNote">演示模式：验证码为 <b>' + DEMO_CODE + '</b>。真实短信服务未接入，接入位置见代码 SMS_SEND_ENDPOINT。</p>'
+    '<p class="demo-note">未注册的手机号验证通过会自动创建账号。演示模式验证码为 <b>' + DEMO_CODE + '</b>；真实短信服务未接入，接入位置见代码 SMS_SEND_ENDPOINT。</p>'
   );
   openSheet(
     '<div class="scrim" onclick="closeSheet()"></div>' +
@@ -2215,6 +2426,35 @@ function renderAuth(){
       tabs + form +
     '</div>'
   );
+}
+function openRegister(){
+  ui.authPhone = ''; ui.authPW = ''; ui.authPW2 = '';
+  renderRegister();
+}
+function renderRegister(){
+  openSheet(
+    '<div class="scrim" onclick="closeSheet()"></div>' +
+    '<div class="sheet"><div class="grab"></div>' +
+      '<div class="sheet-head"><h2>注册账号</h2><button class="icon-btn" onclick="closeSheet()">' + ICON.close + '</button></div>' +
+      '<div class="field"><label>手机号</label><input class="text-input" id="regPhone" inputmode="numeric" maxlength="11" placeholder="11 位手机号" value="' + esc(ui.authPhone||'') + '" oninput="ui.authPhone=this.value"></div>' +
+      '<div class="field"><label>密码</label><input class="text-input" id="regPW" type="password" placeholder="至少 6 位" value="' + esc(ui.authPW||'') + '" oninput="ui.authPW=this.value"></div>' +
+      '<div class="field"><label>确认密码</label><input class="text-input" id="regPW2" type="password" placeholder="再输一次" value="' + esc(ui.authPW2||'') + '" oninput="ui.authPW2=this.value"></div>' +
+      '<button class="btn-primary" onclick="doRegister()">注册并登录</button>' +
+      '<button class="btn-soft" style="width:100%;margin-top:10px" onclick="openAuth()">已有账号？登录</button>' +
+      '<p class="demo-note">一个手机号只能注册一次。账号只存在本机，不上传服务器。</p>' +
+    '</div>'
+  );
+}
+function doRegister(){
+  var phone = String(ui.authPhone||'').trim();
+  var pw = String(ui.authPW||''), pw2 = String(ui.authPW2||'');
+  if(!PHONE_RE.test(phone)){ toast('请输入正确的 11 位手机号'); return; }
+  if(pw.length < 6){ toast('密码至少 6 位'); return; }
+  if(pw !== pw2){ toast('两次密码不一致'); return; }
+  if(findAccount(phone)){ toast('该手机号已注册，请直接登录'); return; }
+  var salt = makeSalt();
+  state.accounts.push({ phone:phone, salt:salt, hash:hashPW(pw, salt), createdAt:Date.now() });
+  finishLogin(phone, '注册成功');
 }
 var codeTimer = null;
 function sendCode(){
@@ -2237,14 +2477,10 @@ function doAuthPassword(){
   var pw = String(ui.authPW || '');
   if(!PHONE_RE.test(phone)){ toast('请输入正确的 11 位手机号'); return; }
   if(pw.length < 6){ toast('密码至少 6 位'); return; }
-  if(!state.account){
-    state.account = { phone:phone, salt:makeSalt(), hash:hashPW(pw, makeSalt()) };
-    state.account.hash = hashPW(pw, state.account.salt);
-  } else if(state.account.phone !== phone){
-    toast('该手机号与已注册账号不一致'); return;
-  } else if(state.account.hash !== hashPW(pw, state.account.salt)){
-    toast('密码错误'); return;
-  }
+  var acc = findAccount(phone);
+  if(!acc){ toast('该手机号未注册，请先注册'); return; }
+  if(!acc.hash){ toast('该账号未设置密码，请用验证码登录'); return; }
+  if(acc.hash !== hashPW(pw, acc.salt)){ toast('密码错误'); return; }
   finishLogin(phone);
 }
 function doAuthCode(){
@@ -2252,13 +2488,18 @@ function doAuthCode(){
   var code = String(($('authCode')||{}).value || '').trim();
   if(!PHONE_RE.test(phone)){ toast('请输入正确的 11 位手机号'); return; }
   if(code !== DEMO_CODE){ toast('验证码错误'); return; }
-  if(!state.account) state.account = { phone:phone, salt:makeSalt(), hash:'' };
-  finishLogin(phone);
+  var acc = findAccount(phone);
+  if(!acc){ acc = { phone:phone, salt:makeSalt(), hash:'', createdAt:Date.now() }; state.accounts.push(acc); }
+  finishLogin(phone, acc.hash ? '登录成功' : '登录成功 · 可用验证码修改密码');
 }
-function finishLogin(phone){
+function finishLogin(phone, msg){
   state.user = { phone:phone, loginAt:Date.now() };
+  if(!state.account || state.account.phone !== phone){
+    var acc = findAccount(phone);
+    state.account = acc ? { phone:acc.phone, salt:acc.salt, hash:acc.hash } : null;
+  }
   save(); closeSheet(); render();
-  toast('登录成功');
+  toast(msg || '登录成功');
 }
 function askLogout(){
   confirmCb = function(){ state.user = null; save(); render(); toast('已退出登录'); };
@@ -2270,9 +2511,78 @@ function askLogout(){
     '</div>'
   );
 }
-function openBatchList(){
-  var list = state.batches;
-  var html = list.length ? list.map(function(b){
+function openAccountSwitch(){
+  if(!state.accounts.length){ toast('还没有注册账号'); return; }
+  var list = state.accounts.map(function(a){
+    var cur = state.user && state.user.phone === a.phone;
+    return '<button class="mrow" onclick="switchAccount(\'' + a.phone + '\')"><div><b>' + esc(maskedPhone(a.phone)) + (cur?' · 当前':'') + '</b><span>' + (a.hash?'已设密码':'仅验证码') + '</span></div>' + ICON.chev + '</button>';
+  }).join('');
+  openSheet(
+    '<div class="scrim" onclick="closeSheet()"></div>' +
+    '<div class="sheet"><div class="grab"></div>' +
+      '<div class="sheet-head"><h2>切换账号</h2><button class="icon-btn" onclick="closeSheet()">' + ICON.close + '</button></div>' +
+      list +
+      '<button class="btn-soft" style="width:100%;margin-top:12px" onclick="openRegister()">注册新账号</button>' +
+    '</div>'
+  );
+}
+function switchAccount(phone){
+  var acc = findAccount(phone); if(!acc) return;
+  state.user = { phone:phone, loginAt:Date.now() };
+  state.account = { phone:acc.phone, salt:acc.salt, hash:acc.hash };
+  save(); closeSheet(); render(); toast('已切换到 ' + maskedPhone(phone));
+}
+function openChangePW(){
+  var u = state.user;
+  if(!u){ toast('请先登录'); return; }
+  openSheet(
+    '<div class="scrim" onclick="closeSheet()"></div>' +
+    '<div class="sheet"><div class="grab"></div>' +
+      '<div class="sheet-head"><h2>修改密码</h2><button class="icon-btn" onclick="closeSheet()">' + ICON.close + '</button></div>' +
+      '<div class="field"><label>手机号</label><input class="text-input" id="cpPhone" inputmode="numeric" maxlength="11" value="' + esc(u.phone) + '" oninput="ui.authPhone=this.value"></div>' +
+      '<div class="field"><label>验证码</label><div class="code-row"><input class="text-input" id="cpCode" inputmode="numeric" maxlength="6" placeholder="6 位验证码"><button class="code-btn" id="codeBtn" onclick="sendCode()">获取验证码</button></div></div>' +
+      '<div class="field"><label>新密码</label><input class="text-input" id="cpPW" type="password" placeholder="至少 6 位"></div>' +
+      '<button class="btn-primary" onclick="doChangePW()">确认修改</button>' +
+      '<p class="demo-note">演示验证码 <b>' + DEMO_CODE + '</b>。真实短信服务未接入。</p>' +
+    '</div>'
+  );
+  ui.authPhone = u.phone;
+}
+function doChangePW(){
+  var current = state.user && state.user.phone;
+  if(!current){ toast('请先登录'); return; }
+  var phone = String(ui.authPhone||'').trim();
+  if(phone !== current){ toast('只能修改当前登录账号的密码'); return; }
+  var code = String(($('cpCode')||{}).value||'').trim();
+  var pw = String(($('cpPW')||{}).value||'');
+  if(!PHONE_RE.test(phone)){ toast('手机号不正确'); return; }
+  if(code !== DEMO_CODE){ toast('验证码错误'); return; }
+  if(pw.length < 6){ toast('新密码至少 6 位'); return; }
+  var acc = findAccount(phone);
+  if(!acc){ toast('该手机号未注册'); return; }
+  acc.salt = makeSalt(); acc.hash = hashPW(pw, acc.salt);
+  state.account = { phone:acc.phone, salt:acc.salt, hash:acc.hash };
+  save(); closeSheet(); render(); toast('密码已修改');
+}
+function batchMatchesQuery(b, q){
+  q = String(q || '').trim().toLowerCase();
+  if(!q) return true;
+  var hay = [b.note || '', dateStr(new Date(b.createdAt)), money(b.totalCost), money(b.totalPrice)];
+  (b.items || []).forEach(function(l){
+    hay.push(l.name || '', l.category || '', l.color || '', l.size || '', String(l.qty || 1));
+  });
+  return hay.join(' ').toLowerCase().indexOf(q) >= 0;
+}
+function batchListHTML(){
+  var q = String(ui.batchQuery || '').trim();
+  var list = state.batches.filter(function(b){ return batchMatchesQuery(b, q); })
+    .sort(function(a,b){ return (Number(b.createdAt)||0) - (Number(a.createdAt)||0); });
+  if(!list.length){
+    return q
+      ? '<div class="empty"><div class="empty-icon">' + ICON.search + '</div><h3>没找到匹配的购买记录</h3><p>换个关键词试试：备注 / 日期 / 类别 / 颜色 / 尺码</p></div>'
+      : '<div class="empty"><div class="empty-icon">' + ICON.stack + '</div><h3>还没有多件购买记录</h3><p>点右下角 ＋ 选择「一次购买多件」</p></div>';
+  }
+  return list.map(function(b){
     var profit = n2(b.totalPrice - b.totalCost);
     var n = b.items.reduce(function(a,l){ return a + (parseInt(l.qty,10)||1); }, 0);
     var detail = b.items.map(function(l){
@@ -2284,16 +2594,46 @@ function openBatchList(){
       '<div class="bc-profit ' + (profit<0?'neg':'') + '">' + signedMoney(profit) + '</div></div>' +
       '<div class="batch-card-sum"><span>总进价 <b>' + money(b.totalCost) + '</b></span><span>总售价 <b>' + money(b.totalPrice) + '</b></span></div>' +
       '<div class="batch-card-detail ' + (ui.batchDetail===b.id?'open':'') + '" id="bd-' + b.id + '">' + detail + '</div>' +
-      '<button class="batch-toggle" onclick="toggleBatchDetail(\'' + b.id + '\')">' + (ui.batchDetail===b.id?'收起明细':'展开明细') + '</button>' +
+      '<button class="batch-toggle" onclick="toggleBatchListDetail(\'' + b.id + '\')">' + (ui.batchDetail===b.id?'收起明细':'展开明细') + '</button>' +
     '</div>';
-  }).join('') : '<div class="empty"><div class="empty-icon">' + ICON.stack + '</div><h3>还没有多件购买记录</h3><p>点右下角 ＋ 选择「一次购买多件」</p></div>';
+  }).join('');
+}
+function refreshBatchList(){
+  var body = $('batchListBody');
+  if(body) body.innerHTML = batchListHTML();
+  var meta = $('batchListMeta');
+  if(meta){
+    var q = String(ui.batchQuery || '').trim();
+    var n = state.batches.filter(function(b){ return batchMatchesQuery(b, q); }).length;
+    meta.textContent = q ? (n + ' / ' + state.batches.length + ' 条') : (state.batches.length + ' 条');
+  }
+}
+function onBatchSearchInput(v){ ui.batchQuery = v; refreshBatchList(); }
+function clearBatchSearch(){
+  ui.batchQuery = '';
+  var el = $('batchListSearch'); if(el) el.value = '';
+  refreshBatchList();
+  if(el) el.focus();
+}
+function toggleBatchListDetail(id){
+  ui.batchDetail = (ui.batchDetail === id) ? null : id;
+  refreshBatchList();
+}
+function openBatchList(){
+  ui.batchQuery = '';
   openSheet(
     '<div class="scrim" onclick="closeSheet()"></div>' +
     '<div class="sheet"><div class="grab"></div>' +
       '<div class="sheet-head"><h2>多件购买记录</h2><button class="icon-btn" onclick="closeSheet()">' + ICON.close + '</button></div>' +
-      html +
+      '<div class="search-row">' + ICON.search +
+        '<input id="batchListSearch" placeholder="搜备注 / 日期 / 名称 / 类别 / 颜色 / 尺码" value="' + esc(ui.batchQuery) + '" oninput="onBatchSearchInput(this.value)">' +
+        '<span class="search-meta" id="batchListMeta"></span>' +
+        '<button class="search-clear" onclick="clearBatchSearch()" aria-label="清空搜索">' + ICON.close + '</button>' +
+      '</div>' +
+      '<div id="batchListBody" style="margin-top:12px"></div>' +
     '</div>'
   );
+  refreshBatchList();
 }
 
 /* ================= 渲染入口 ================= */
@@ -2321,7 +2661,7 @@ function batchSummaryHTML(){
       '<button class="batch-toggle" onclick="toggleBatchDetail(\'' + b.id + '\')">' + (ui.batchDetail===b.id?'收起明细':'展开明细') + '</button>' +
     '</div>';
   }).join('');
-  return '<div class="block"><div class="block-head"><h3>多件购买记录</h3><span class="hint">累计 ' + state.batches.length + ' 条 · ' + signedMoney(n2(totalPrice-totalCost)) + '</span></div>' + cards + '</div>';
+  return '<div class="block"><div class="block-head"><h3>多件购买记录</h3><span class="hint">累计 ' + state.batches.length + ' 条 · ' + signedMoney(n2(totalPrice-totalCost)) + '</span><button class="link-add" onclick="openBatchList()">查找</button></div>' + cards + '</div>';
 }
 function render(){
   var c = $('content');
