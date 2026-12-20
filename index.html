@@ -407,6 +407,24 @@
   .guard-box{background:var(--red-soft);border-radius:16px;padding:14px;margin-bottom:14px}
   .guard-box b{color:var(--red);font-size:13.5px}
   .guard-box p{font-size:12px;color:#8C3A2F;line-height:1.6;margin-top:6px}
+
+  /* v1.5：图片识别 */
+  .recog-actions{display:flex;gap:10px;margin:4px 0 14px}
+  .recog-btn{flex:1;border:1.5px solid var(--line);background:#FBF9F5;border-radius:16px;padding:18px 10px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:8px;color:var(--ink)}
+  .recog-btn svg{width:26px;height:26px;color:var(--accent)}
+  .recog-btn b{font-size:13.5px}
+  .recog-btn span{font-size:11px;color:var(--muted)}
+  .recog-preview{width:100%;border-radius:16px;overflow:hidden;border:1px solid var(--line);background:var(--paper-2);margin-bottom:12px}
+  .recog-preview img{display:block;width:100%;max-height:260px;object-fit:contain}
+  .recog-found{background:var(--green-soft);border-radius:14px;padding:12px 14px;margin-bottom:12px}
+  .recog-found h4{font-size:12px;color:#237A56;letter-spacing:.5px;margin-bottom:8px}
+  .recog-found .rf-row{display:flex;justify-content:space-between;gap:10px;font-size:12.5px;padding:3px 0}
+  .recog-found .rf-row span{color:#237A56}
+  .recog-found .rf-row b{font-weight:700;text-align:right}
+  .swatch{display:inline-block;width:12px;height:12px;border-radius:50%;border:1px solid rgba(0,0,0,.15);vertical-align:-1px;margin-right:5px}
+  .recog-loading{text-align:center;padding:26px 10px;color:var(--muted);font-size:13px}
+  .recog-loading .spin{width:26px;height:26px;border:3px solid var(--line);border-top-color:var(--accent);border-radius:50%;margin:0 auto 12px;animation:spin .8s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
 </style>
 
 <link rel="manifest" href="manifest.webmanifest">
@@ -613,6 +631,15 @@ function normalizeItem(it){
   it.createdAt = Number(it.createdAt) || Date.now();
   it.batchId = String(it.batchId || '');
   it.qty = Math.max(1, Math.floor(Number(it.qty) || 1));
+  it.barcode = String(it.barcode || '');
+  if(it.recognized && typeof it.recognized === 'object'){
+    it.recognized = {
+      source: String(it.recognized.source || ''),
+      colorHex: safeHex(it.recognized.colorHex),
+      barcode: String(it.recognized.barcode || ''),
+      at: Number(it.recognized.at) || 0
+    };
+  } else { it.recognized = null; }
   return it;
 }
 function normalizeBatch(b){
@@ -803,7 +830,10 @@ function invHTML(){
   return '<header class="hero-head">' +
       '<div class="eyebrow">我的服装小铺</div>' +
       '<div class="brand-row"><h1>衣记<span class="brand-dot"></span></h1>' +
-        '<button class="search-toggle" id="btnSearch" onclick="toggleSearch()" aria-label="搜索">' + (ui.searchOpen ? ICON.close : ICON.search) + '</button></div>' +
+        '<div class="head-actions">' +
+          '<button class="search-toggle" id="btnScanTop" onclick="openImageRecognize()" aria-label="图片识别">' + ICON.scan + '</button>' +
+          '<button class="search-toggle" id="btnSearch" onclick="toggleSearch()" aria-label="搜索">' + (ui.searchOpen ? ICON.close : ICON.search) + '</button>' +
+        '</div></div>' +
       searchHTML +
       '<div class="sum-card">' +
         '<div class="sum-item"><span class="sum-k">在售</span><span class="sum-v">' + stockItems.length + '<small>件</small></span><span class="sum-sub">成本 ' + money(stockCost) + '</span></div>' +
@@ -1041,7 +1071,7 @@ function manageHTML(){
       '<button class="mrow" onclick="seedDemo()"><div><b>载入示例数据</b><span>10 件示例衣服，先看看效果</span></div>' + ICON.chev + '</button>' +
       '<button class="mrow danger" onclick="askClear()"><div><b>清空所有数据</b><span>恢复为初始状态</span></div>' + ICON.chev + '</button>' +
     '</div>' +
-    '<p class="ver">衣记 v1.4 · 数据只保存在这台手机上</p>';
+    '<p class="ver">衣记 v1.5 · 数据只保存在这台手机上</p>';
 }
 
 /* ================= 详情 ================= */
@@ -1798,70 +1828,107 @@ function openAddMenu(){
       '<div class="sheet-head"><h2>添加记录</h2><button class="icon-btn" onclick="closeSheet()">' + ICON.close + '</button></div>' +
       '<button class="mrow" onclick="closeSheet();openAdd()"><div><b>添加单个衣服</b><span>一次记一件，从库存进入</span></div>' + ICON.chev + '</button>' +
       '<button class="mrow" onclick="openBatch()"><div><b>一次购买多件</b><span>多件衣服合成一条购买记录</span></div>' + ICON.chev + '</button>' +
-      '<button class="mrow" onclick="openScan()"><div><b>扫一扫录入</b><span>扫描条码自动填入，确认后入库</span></div>' + ICON.chev + '</button>' +
+      '<button class="mrow" onclick="openImageRecognize()"><div><b>图片识别录入</b><span>拍照或选图，识别信息后填入</span></div>' + ICON.chev + '</button>' +
     '</div>'
   );
 }
 
-/* ================= v1.4：扫一扫 ================= */
-var scanState = { stream:null, active:false };
-function stopScanStream(){
-  if(scanState.stream){ scanState.stream.getTracks().forEach(function(t){ t.stop(); }); scanState.stream = null; }
-  scanState.active = false;
-}
-function openScan(){
-  var hasDetector = typeof window.BarcodeDetector === 'function';
+/* ================= v1.5：图片识别录入 ================= */
+var scanState = { draft:null, active:false };
+function closeScan(){ closeSheet(); }
+function openImageRecognize(){
   scanState.active = true;
   openSheet(
     '<div class="scrim" onclick="closeScan()"></div>' +
     '<div class="sheet"><div class="grab"></div>' +
-      '<div class="sheet-head"><h2>扫一扫</h2><button class="icon-btn" onclick="closeScan()">' + ICON.close + '</button></div>' +
-      '<div class="scan-box" id="scanBox">' +
-        '<div class="scan-frame"></div>' +
-        '<div class="scan-tip" id="scanTip">' + (hasDetector ? '将商品条码对准框内' : '当前设备暂不支持自动识别，请用下方手动输入') + '</div>' +
+      '<div class="sheet-head"><h2>图片识别</h2><button class="icon-btn" onclick="closeScan()">' + ICON.close + '</button></div>' +
+      '<p class="field-note" style="margin-bottom:12px">拍照或从相册选一张衣服图片，App 会识别图片里的颜色、条码等信息并帮你填入，确认后才写入库存。</p>' +
+      '<div class="recog-actions">' +
+        '<button class="recog-btn" onclick="$(\'recogCamera\').click()">' + ICON.camera + '<b>拍照识别</b><span>调用相机</span></button>' +
+        '<button class="recog-btn" onclick="$(\'recogAlbum\').click()">' + ICON.scan + '<b>从相册选</b><span>访问照片</span></button>' +
       '</div>' +
-      (hasDetector ? '<button class="btn-soft" style="width:100%;margin-bottom:10px" onclick="scanFromCamera()">开启相机扫描</button>' : '') +
+      '<input type="file" accept="image/*" id="recogCamera" capture="environment" hidden onchange="onRecognizeImage(this)">' +
+      '<input type="file" accept="image/*" id="recogAlbum" hidden onchange="onRecognizeImage(this)">' +
+      '<div class="warn-strip">识别仅作辅助：颜色、条码来自图片分析，名称/尺码/进价/售价需你核对补全。</div>' +
       '<div class="scan-manual">' +
-        '<input class="text-input" id="scanCode" inputmode="numeric" placeholder="输入条码数字" maxlength="30">' +
+        '<input class="text-input" id="scanCode" inputmode="numeric" placeholder="也可手动输入条码" maxlength="30">' +
         '<button class="mini-ok" onclick="scanLookup()">识别</button>' +
       '</div>' +
-      '<p class="field-note">识别后需核对信息，点「确认添加」才会写入库存。</p>' +
     '</div>'
   );
 }
-function closeScan(){ stopScanStream(); closeSheet(); }
-function scanFromCamera(){
-  if(typeof window.BarcodeDetector !== 'function'){ toast('当前浏览器不支持自动扫码'); return; }
-  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){ toast('当前环境无法调用相机'); return; }
-  navigator.mediaDevices.getUserMedia({ video:{ facingMode:'environment' } }).then(function(stream){
-    scanState.stream = stream;
-    var box = $('scanBox');
-    if(!box){ stopScanStream(); return; }
-    box.innerHTML = '';
-    var video = document.createElement('video');
-    video.setAttribute('playsinline','');
-    video.muted = true;
-    video.srcObject = stream;
-    box.appendChild(video);
-    var frame = document.createElement('div'); frame.className = 'scan-frame'; box.appendChild(frame);
-    var tip = document.createElement('div'); tip.className = 'scan-tip'; tip.textContent = '将商品条码对准框内'; box.appendChild(tip);
-    video.play();
-    var detector = new window.BarcodeDetector({ formats:['ean_13','ean_8','upc_a','code_128','code_39','qr_code'] });
-    var tick = function(){
-      if(!scanState.active) return;
-      detector.detect(video).then(function(codes){
-        if(codes && codes.length){ stopScanStream(); openScanConfirm(codes[0].rawValue); }
-        else setTimeout(tick, 350);
-      }).catch(function(){ setTimeout(tick, 500); });
+function onRecognizeImage(input){
+  var f = input.files && input.files[0];
+  if(!f) return;
+  openSheet(
+    '<div class="scrim" onclick="closeScan()"></div>' +
+    '<div class="sheet"><div class="grab"></div>' +
+      '<div class="sheet-head"><h2>正在识别</h2></div>' +
+      '<div class="recog-loading"><div class="spin"></div>正在分析图片…</div>' +
+    '</div>'
+  );
+  compressImage(f).then(function(photoUrl){
+    analyzeImage(photoUrl).then(function(info){
+      input.value = '';
+      openRecognizeConfirm(photoUrl, info);
+    }).catch(function(){ input.value = ''; openRecognizeConfirm(photoUrl, {}); });
+  }).catch(function(){ toast('图片读取失败，请重试'); input.value=''; });
+}
+function rgbToHex(r,g,b){
+  var h = function(x){ var s = Math.max(0,Math.min(255,Math.round(x))).toString(16); return s.length<2?'0'+s:s; };
+  return '#' + h(r) + h(g) + h(b);
+}
+function analyzeImage(dataUrl){
+  return new Promise(function(resolve){
+    var out = { color:'', colorHex:'', barcode:'', source:'图片分析' };
+    var img = new Image();
+    img.onload = function(){
+      try{
+        var c = document.createElement('canvas');
+        var w = c.width = 60, h = c.height = 60;
+        var ctx = c.getContext('2d');
+        ctx.drawImage(img, 0, 0, w, h);
+        var d = ctx.getImageData(0,0,w,h).data;
+        var rs=0,gs=0,bs=0,n=0;
+        for(var i=0;i<d.length;i+=4){
+          var r=d[i],g=d[i+1],b=d[i+2],a=d[i+3];
+          var mx=Math.max(r,g,b),mn=Math.min(r,g,b);
+          if(a<128 || mx<32 || mx-mn<18) continue;
+          rs+=r; gs+=g; bs+=b; n++;
+        }
+        if(n>0){
+          var ar=rs/n,ag=gs/n,ab=bs/n;
+          out.colorHex = rgbToHex(ar,ag,ab);
+          var best='',bd=1e9;
+          state.colors.forEach(function(col){
+            var hh = col.hex.replace('#','');
+            var cr=parseInt(hh.slice(0,2),16),cg=parseInt(hh.slice(2,4),16),cb=parseInt(hh.slice(4,6),16);
+            var dist=(ar-cr)*(ar-cr)+(ag-cg)*(ag-cg)+(ab-cb)*(ab-cb);
+            if(dist<bd){ bd=dist; best=col.name; }
+          });
+          out.color = best || (state.colors[0]?state.colors[0].name:'黑');
+        }
+      }catch(e){}
+      if(typeof window.BarcodeDetector === 'function'){
+        try{
+          var detector = new window.BarcodeDetector({ formats:['ean_13','ean_8','upc_a','code_128','code_39','qr_code'] });
+          detector.detect(img).then(function(codes){
+            if(codes && codes.length) out.barcode = codes[0].rawValue;
+            resolve(out);
+          }).catch(function(){ resolve(out); });
+          return;
+        }catch(e){}
+      }
+      resolve(out);
     };
-    setTimeout(tick, 400);
-  }).catch(function(){ toast('相机打开失败，请手动输入条码'); });
+    img.onerror = function(){ resolve(out); };
+    img.src = dataUrl;
+  });
 }
 function scanLookup(){
   var code = String(($('scanCode')||{}).value || '').trim();
   if(!code){ toast('请输入条码'); return; }
-  stopScanStream();
-  openScanConfirm(code);
+  openRecognizeConfirm('', { barcode:code, source:'手动输入' });
 }
 function lookupBarcode(code){
   var r = { name:'', category:'', price:'', cost:'', source:'' };
@@ -1871,16 +1938,23 @@ function lookupBarcode(code){
   }catch(e){}
   return r;
 }
-function openScanConfirm(code){
-  var info = lookupBarcode(code);
+function openRecognizeConfirm(photoUrl, info){
+  var nameHint = '';
+  if(info.barcode){
+    var b = lookupBarcode(info.barcode);
+    nameHint = b.name || '';
+  }
+  var matchedColor = info.color || (state.colors[0]?state.colors[0].name:'黑');
+  var colorObj = state.colors.find(function(c){ return c.name === matchedColor; });
   scanState.draft = {
-    barcode: code,
-    name: info.name,
-    category: info.category && state.cats.indexOf(info.category) >= 0 ? info.category : state.cats[0],
-    color: state.colors[0] ? state.colors[0].name : '黑',
-    colorHex: state.colors[0] ? state.colors[0].hex : '#262626',
+    barcode: info.barcode || '',
+    name: nameHint,
+    category: state.cats[0],
+    color: matchedColor,
+    colorHex: colorObj ? colorObj.hex : safeHex(info.colorHex),
     size: state.sizes[0] || '均码',
-    cost: '', price: info.price || '', photo:''
+    cost: '', price: '', photo: photoUrl || '',
+    source: info.source || '图片分析'
   };
   renderScanConfirm();
 }
@@ -1890,14 +1964,18 @@ function renderScanConfirm(){
   var colors = state.colors.map(function(c){ return '<button type="button" class="chip ' + (d.color===c.name?'on':'') + '" onclick="scanSetColor(\'' + esc(c.name) + '\')"><i class="dot" style="background:' + safeHex(c.hex) + '"></i>' + esc(c.name) + '</button>'; }).join('');
   var sizes = state.sizes.map(function(s){ return '<button type="button" class="chip ' + (d.size===s?'on':'') + '" onclick="scanSetSize(\'' + esc(s) + '\')">' + esc(s) + '</button>'; }).join('');
   var profit = parseMoney(d.price) - parseMoney(d.cost);
+  var found = '<div class="recog-found"><h4>识别到的信息</h4>' +
+    '<div class="rf-row"><span>图片</span><b>' + (d.photo ? '已读取' : '无') + '</b></div>' +
+    '<div class="rf-row"><span>主色调</span><b><i class="swatch" style="background:' + safeHex(d.colorHex) + '"></i>' + esc(d.color) + '</b></div>' +
+    '<div class="rf-row"><span>条码</span><b>' + (d.barcode ? esc(d.barcode) : '未识别到') + '</b></div>' +
+    '<div class="rf-row"><span>来源</span><b>' + esc(d.source || '图片分析') + '</b></div>' +
+  '</div>';
+  var preview = d.photo ? '<div class="recog-preview"><img src="' + d.photo + '" alt="识别图片"></div>' : '';
   openSheet(
     '<div class="scrim" onclick="closeScan()"></div>' +
     '<div class="sheet form-sheet"><div class="grab"></div>' +
       '<div class="sheet-head"><h2>核对识别结果</h2><button class="icon-btn" onclick="closeScan()">' + ICON.close + '</button></div>' +
-      '<div class="confirm-card">' +
-        '<div class="cc-row"><span>条码</span><b>' + esc(d.barcode) + '</b></div>' +
-        '<div class="cc-row"><span>识别来源</span><b>条码解析 · 未联网查询</b></div>' +
-      '</div>' +
+      preview + found +
       '<div class="warn-strip">识别仅作辅助，请核对并补全下方信息。名称、进价、售价必填，确认后才写入库存。</div>' +
       '<div class="field"><label>名称</label><input class="text-input" maxlength="20" placeholder="如：短款羽绒服" value="' + esc(d.name) + '" oninput="scanState.draft.name=this.value"></div>' +
       '<div class="field"><label>类别</label><div class="chips">' + cats + '</div></div>' +
@@ -1934,7 +2012,8 @@ function scanConfirmSave(){
     id: uid(), category: d.category, name: name.slice(0,20),
     color: d.color, colorHex: safeHex(d.colorHex), size: d.size,
     cost: cost, price: price, photo: d.photo || '',
-    status: 'stock', soldAt: '', createdAt: Date.now(), batchId: '', barcode: d.barcode, qty: 1
+    status: 'stock', soldAt: '', createdAt: Date.now(), batchId: '', barcode: d.barcode, qty: 1,
+    recognized: { source: d.source || '图片分析', colorHex: safeHex(d.colorHex), barcode: d.barcode || '', at: Date.now() }
   };
   state.items.unshift(item);
   save(); closeSheet(); render();
@@ -2106,7 +2185,7 @@ function meHTML(){
       '<h3 style="margin-bottom:6px">购买记录</h3>' +
       '<button class="mrow" onclick="openBatchList()"><div><b>多件购买记录</b><span>' + batchCount + ' 条记录</span></div>' + ICON.chev + '</button>' +
     '</div>' +
-    '<p class="ver">衣记 v1.4 · 扫码录入 · 多件购买 · 账户保护</p>';
+    '<p class="ver">衣记 v1.5 · 图片识别 · 多件购买 · 账户保护</p>';
 }
 function openAuth(){
   ui.authMode = 'password';
