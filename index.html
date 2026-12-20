@@ -112,6 +112,7 @@
   .thumb{position:relative;aspect-ratio:4/4.5;background:var(--paper-2);overflow:hidden}
   .thumb img{display:block;width:100%;height:100%;object-fit:cover}
   .chip-sold{position:absolute;left:9px;top:9px;background:rgba(33,29,24,.82);color:#fff;font-size:10.5px;font-weight:600;padding:3px 8px;border-radius:999px;letter-spacing:.2px;backdrop-filter:blur(4px)}
+  .chip-multi{position:absolute;left:9px;top:9px;background:var(--ink);color:#fff;font-size:10.5px;font-weight:700;padding:3px 8px;border-radius:999px;letter-spacing:.2px}
   .chip-nophoto{position:absolute;right:9px;top:9px;background:rgba(255,255,255,.86);color:#6F665A;font-size:10.5px;font-weight:600;padding:3px 8px;border-radius:999px}
   .card-info{padding:9px 11px 11px}
   .card-name{font-size:13.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -396,6 +397,24 @@
   .bcd-row span{color:var(--ink-2)}
   .bcd-row b{font-variant-numeric:tabular-nums}
   .batch-toggle{border:0;background:#F3EEE5;border-radius:8px;padding:5px 10px;font-size:11.5px;color:var(--ink-2);margin-top:10px;font-weight:700}
+  .batch-inv-sum{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;background:#F8F4ED;border-radius:14px;padding:12px 10px;margin-bottom:12px}
+  .batch-inv-sum div{text-align:center}
+  .batch-inv-sum span{display:block;font-size:10.5px;color:var(--muted);margin-bottom:3px}
+  .batch-inv-sum b{font-size:13px;font-variant-numeric:tabular-nums}
+  .batch-inv-list{display:flex;flex-direction:column;gap:9px}
+  .batch-inv-row{display:flex;align-items:center;gap:10px;width:100%;border:1px solid var(--line);background:var(--surface);border-radius:15px;padding:9px;text-align:left;color:var(--ink)}
+  .batch-inv-thumb{width:54px;height:62px;border-radius:11px;object-fit:cover;background:var(--paper-2);flex:none}
+  .batch-inv-info{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+  .batch-inv-info b{font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .batch-inv-info span{font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .batch-inv-info em{font-style:normal;font-size:10.5px;font-weight:700;width:max-content;border-radius:999px;padding:2px 7px}
+  .batch-inv-info em.stock{color:#237A56;background:var(--green-soft)}
+  .batch-inv-info em.sold{color:var(--muted);background:#EFE8DC}
+  .batch-inv-money{text-align:right;flex:none}
+  .batch-inv-money b{display:block;font-size:13.5px;font-variant-numeric:tabular-nums}
+  .batch-inv-money span{display:block;font-size:11px;color:var(--green);margin-top:2px}
+  .batch-inv-money span.neg{color:var(--red)}
+  .batch-inv-row>svg{width:18px;height:18px;color:var(--muted);flex:none}
 
   .me-hero{background:linear-gradient(135deg,var(--ink),#3B332A);border-radius:22px;padding:20px;color:#fff;margin-top:10px}
   .me-hero .mh-top{display:flex;align-items:center;gap:12px}
@@ -407,6 +426,23 @@
   .auth-tabs{display:flex;background:#EAE2D6;border-radius:12px;padding:3px;margin-bottom:16px}
   .auth-tabs button{flex:1;border:0;background:transparent;border-radius:9px;padding:9px 0;font-size:13px;font-weight:600;color:var(--ink-2)}
   .auth-tabs button.on{background:var(--surface);color:var(--ink);font-weight:800;box-shadow:0 1px 3px rgba(50,35,15,.12)}
+  .auth-head{padding:2px 0 14px}
+  .auth-logo{width:46px;height:46px;border-radius:15px;background:var(--ink);color:#fff;display:flex;align-items:center;justify-content:center;margin-bottom:11px}
+  .auth-logo svg{width:24px;height:24px}
+  .auth-head h2{font-size:22px;font-weight:800;letter-spacing:-.3px}
+  .auth-head p{font-size:12px;color:var(--muted);margin-top:5px;line-height:1.55}
+  .auth-pw{position:relative}
+  .auth-pw .text-input{padding-right:54px}
+  .pw-toggle{position:absolute;right:7px;top:50%;transform:translateY(-50%);border:0;background:transparent;color:var(--accent);font-size:12px;font-weight:700;padding:7px 8px}
+  .auth-links{display:flex;justify-content:space-between;align-items:center;margin:2px 0 13px}
+  .auth-link{border:0;background:none;color:var(--accent);font-size:12px;font-weight:700;padding:4px 0}
+  .auth-switch{text-align:center;font-size:12.5px;color:var(--muted);margin-top:14px}
+  .auth-switch button{border:0;background:none;color:var(--accent);font-size:12.5px;font-weight:700;padding:4px}
+  .auth-code-note{font-size:11px;color:var(--muted);margin:-7px 0 12px;line-height:1.5}
+  .me-kv{display:flex;align-items:center;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--line)}
+  .me-kv:last-child{border-bottom:0;padding-bottom:0}
+  .me-kv span{font-size:12.5px;color:var(--muted)}
+  .me-kv b{font-size:13px}
   .code-row{display:flex;gap:8px}
   .code-row .text-input{flex:1}
   .code-btn{flex:none;width:104px;border:1px solid var(--accent);background:var(--accent-soft);color:var(--accent);border-radius:13px;font-size:12.5px;font-weight:700}
@@ -509,6 +545,7 @@ var state = {
   accounts: [],
   account: null,
   user: null,
+  lastPhone: '',
   sizeV17Migrated: false
 };
 var ui = { tab:'inventory', status:'stock', cat:'all', statsMode:'month', anchor:new Date(), formAdd:null, searchOpen:false, q:'', batch:null, batchTagTool:null, batchQuery:'', authMode:'password', batchDetail:null };
@@ -544,6 +581,8 @@ function hashPW(pw, salt){
 }
 function makeSalt(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,8); }
 var DEMO_CODE = '123456';
+var DEMO_AUTOFILL = true;   // 演示模式：点“获取验证码”后自动填入演示码；接入真实短信后改为 false
+var SMS_SEND_ENDPOINT = ''; // 真实短信服务接入点（留空则走演示模式）
 
 /* ================= 图标 ================= */
 var S = function(inner){ return '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + inner + '</svg>'; };
@@ -713,6 +752,7 @@ function loadState(){
           }
         }
         if(saved.user && typeof saved.user === 'object') state.user = saved.user;
+        if(saved.lastPhone && PHONE_RE.test(String(saved.lastPhone))) state.lastPhone = String(saved.lastPhone);
       }
     });
   })();
@@ -798,27 +838,121 @@ function emptyHTML(){
     (noItems ? '<button class="btn-soft" onclick="seedDemo()">载入示例数据</button>' : '') +
   '</div>';
 }
-function invFilteredList(){
-  var q = String(ui.q||'').trim().toLowerCase();
-  var arr = state.items.filter(function(i){ return i.status === ui.status; })
-    .filter(function(i){ return ui.cat === 'all' || i.category === ui.cat; });
-  if(q){
-    arr = arr.filter(function(i){
-      return [i.name, i.color, i.size, i.category].join(' ').toLowerCase().indexOf(q) >= 0;
-    });
-  }
-  return arr.slice().sort(function(a,b){
-    if(ui.status === 'sold') return String(b.soldAt||'').localeCompare(String(a.soldAt||''));
-    return (b.createdAt||0) - (a.createdAt||0);
+function invItemMatch(it, q){
+  if(!q) return true;
+  return [it.name, it.color, it.size, it.category].join(' ').toLowerCase().indexOf(q) >= 0;
+}
+function invFilteredGroups(){
+  var q = String(ui.q || '').trim().toLowerCase();
+  var map = {}, order = [];
+  state.items.forEach(function(it){
+    var key = it.batchId ? ('b:' + it.batchId) : ('i:' + it.id);
+    if(!map[key]){ map[key] = { key:key, batchId:it.batchId || '', items:[], batch:null }; order.push(key); }
+    map[key].items.push(it);
   });
+  var groups = order.map(function(k){
+    var g = map[k];
+    if(g.batchId) g.batch = state.batches.find(function(b){ return b.id === g.batchId; }) || null;
+    return g;
+  }).filter(function(g){
+    var note = g.batch ? [g.batch.note || '', dateStr(new Date(g.batch.createdAt))].join(' ') : '';
+    var qOk = !q || note.toLowerCase().indexOf(q) >= 0 || g.items.some(function(it){ return invItemMatch(it, q); });
+    if(!qOk) return false;
+    if(ui.cat !== 'all' && !g.items.some(function(it){ return it.category === ui.cat; })) return false;
+    return g.items.some(function(it){ return it.status === ui.status; });
+  });
+  groups.forEach(function(g){
+    g.shown = g.items.filter(function(it){
+      return it.status === ui.status && (ui.cat === 'all' || it.category === ui.cat);
+    });
+    g.rep = g.shown[0] || g.items[0];
+    if(ui.status === 'sold'){
+      g.sortKey = g.items.reduce(function(m,it){ return it.status === 'sold' && String(it.soldAt||'') > m ? String(it.soldAt||'') : m; }, '');
+    } else {
+      g.sortKey = g.items.reduce(function(m,it){ return Math.max(m, Number(it.createdAt) || 0); }, 0);
+    }
+  });
+  groups.sort(function(a,b){
+    if(ui.status === 'sold') return String(b.sortKey||'').localeCompare(String(a.sortKey||''));
+    return (b.sortKey||0) - (a.sortKey||0);
+  });
+  return groups;
+}
+function invGroupCardHTML(g){
+  if(!g.batchId) return cardHTML(g.items[0]);
+  var rep = g.rep;
+  var total = g.items.length;
+  var stockN = g.items.filter(function(i){ return i.status === 'stock'; }).length;
+  var soldN = total - stockN;
+  var shown = g.shown && g.shown.length ? g.shown : g.items.filter(function(i){ return i.status === ui.status; });
+  var totalPrice = sum(shown.map(function(i){ return i.price; }));
+  var profit = sum(shown.map(function(i){ return i.price - i.cost; }));
+  var title = g.batch && g.batch.note ? g.batch.note : (total > 1 ? '多件购买 · ' + total + ' 件' : (rep.name || rep.category));
+  var badge = total > 1
+    ? '<span class="chip-multi">多件 ×' + total + '</span>'
+    : (rep.status === 'sold' ? '<span class="chip-sold">已售</span>' : '');
+  var attr = total > 1
+    ? ('在售 ' + stockN + '<span class="sep">·</span>已售 ' + soldN)
+    : ('<span class="dot" style="background:' + rep.colorHex + '"></span>' + esc(rep.color) + '<span class="sep">·</span>' + esc(rep.size));
+  var rightChip = total > 1
+    ? (ui.status === 'sold' ? '<span class="chip-nophoto">已售 ' + soldN + ' 件</span>' : '<span class="chip-nophoto">点看 ' + total + ' 件</span>')
+    : (!rep.photo ? '<span class="chip-nophoto">未拍照</span>' : '');
+  return '<article class="card" data-id="' + esc(g.batchId) + '" onclick="openBatchInvDetail(\'' + g.batchId + '\')">' +
+    '<div class="thumb">' +
+      '<img src="' + (rep.photo || photoUrl(rep.category, rep.colorHex)) + '" alt="" loading="lazy">' +
+      badge +
+      rightChip +
+    '</div>' +
+    '<div class="card-info">' +
+      '<div class="card-name">' + esc(title) + '</div>' +
+      '<div class="card-attr">' + attr + '</div>' +
+      '<div class="card-money"><b>' + money(totalPrice) + '</b><span class="p ' + (profit < 0 ? 'neg' : '') + '">' + signedMoney(profit) + '</span></div>' +
+    '</div>' +
+  '</article>';
+}
+function openBatchInvDetail(batchId){
+  var items = state.items.filter(function(i){ return i.batchId === batchId; });
+  if(!items.length){ toast('这一批衣服已经删除了'); return; }
+  var b = state.batches.find(function(x){ return x.id === batchId; }) || null;
+  var stockN = items.filter(function(i){ return i.status === 'stock'; }).length;
+  var soldN = items.length - stockN;
+  var totalCost = sum(items.map(function(i){ return i.cost; }));
+  var totalPrice = sum(items.map(function(i){ return i.price; }));
+  var rows = items.map(function(it){
+    var p = it.price - it.cost;
+    var photo = it.photo || photoUrl(it.category, it.colorHex);
+    return '<button type="button" class="batch-inv-row" onclick="openItem(\'' + it.id + '\')">' +
+      '<img class="batch-inv-thumb" src="' + photo + '" alt="" loading="lazy">' +
+      '<div class="batch-inv-info">' +
+        '<b>' + (esc(it.name) || esc(it.category)) + '</b>' +
+        '<span>' + esc(it.category) + ' · ' + esc(it.color) + ' / ' + esc(it.size) + '</span>' +
+        '<em class="' + (it.status === 'sold' ? 'sold' : 'stock') + '">' + (it.status === 'sold' ? '已售 ' + esc(it.soldAt || '') : '在售') + '</em>' +
+      '</div>' +
+      '<div class="batch-inv-money"><b>' + money(it.price) + '</b><span class="' + (p < 0 ? 'neg' : '') + '">' + signedMoney(p) + '</span></div>' +
+      ICON.chev + '</button>';
+  }).join('');
+  openSheet(
+    '<div class="scrim" onclick="closeSheet()"></div>' +
+    '<div class="sheet"><div class="grab"></div>' +
+      '<div class="sheet-head"><h2>' + esc((b && b.note) || '这一批多件衣服') + '</h2><button class="icon-btn" onclick="closeSheet()">' + ICON.close + '</button></div>' +
+      '<div class="batch-inv-sum">' +
+        '<div><span>共</span><b>' + items.length + ' 件</b></div>' +
+        '<div><span>在售</span><b>' + stockN + '</b></div>' +
+        '<div><span>已售</span><b>' + soldN + '</b></div>' +
+        '<div><span>合计售价</span><b>' + money(totalPrice) + '</b></div>' +
+      '</div>' +
+      '<p class="mhint" style="margin:0 0 10px">同一批购买的衣服合在这里显示；点任意一件可单独标记售出、撤销、修改或删除。</p>' +
+      '<div class="batch-inv-list">' + rows + '</div>' +
+    '</div>'
+  );
 }
 function refreshInvGrid(){
   var wrap = $('invGridWrap');
   if(!wrap) return;
-  var list = invFilteredList();
-  wrap.innerHTML = list.length ? '<div class="grid">' + list.map(cardHTML).join('') + '</div>' : emptyHTML();
+  var groups = invFilteredGroups();
+  wrap.innerHTML = groups.length ? '<div class="grid">' + groups.map(invGroupCardHTML).join('') + '</div>' : emptyHTML();
   var meta = $('searchMeta');
-  if(meta) meta.textContent = String(ui.q||'').trim() ? ('找到 ' + list.length + ' 件') : '';
+  if(meta) meta.textContent = String(ui.q||'').trim() ? ('找到 ' + groups.length + ' 组') : '';
 }
 function onSearchInput(v){ ui.q = v; refreshInvGrid(); }
 function toggleSearch(){
@@ -1102,7 +1236,7 @@ function manageHTML(){
       '<button class="mrow" onclick="seedDemo()"><div><b>载入示例数据</b><span>10 件示例衣服，先看看效果</span></div>' + ICON.chev + '</button>' +
       '<button class="mrow danger" onclick="askClear()"><div><b>清空所有数据</b><span>恢复为初始状态</span></div>' + ICON.chev + '</button>' +
     '</div>' +
-    '<p class="ver">衣记 v1.7 · 数据只保存在这台手机上</p>';
+    '<p class="ver">衣记 v1.8 · 数据只保存在这台手机上</p>';
 }
 
 /* ================= 详情 ================= */
@@ -1919,14 +2053,14 @@ function renderGuard(){
       '<div class="field"><label>账户密码</label><input class="text-input" id="guardPW" type="password" placeholder="请输入登录密码"></div>' +
       '<button class="btn-primary" onclick="guardCheckPassword()">校验并清空</button>'
     ) : (
-      '<div class="warn-strip">当前账户未设置密码，请改用验证码校验，或先在「我的」页用密码登录一次。</div>' +
+      '<div class="warn-strip">当前账户未设置密码，请改用验证码校验，或先在「我的」页设置登录密码。</div>' +
       '<button class="btn" style="width:100%" onclick="ui.guardMode=\'code\';renderGuard()">改用验证码</button>'
     );
   } else {
     form = '<div class="field"><label>手机号</label><input class="text-input" id="guardPhone" inputmode="numeric" maxlength="11" placeholder="11 位手机号" value="' + esc((state.user&&state.user.phone)||'') + '"></div>' +
       '<div class="field"><label>验证码</label><div class="code-row"><input class="text-input" id="guardCode" inputmode="numeric" maxlength="6" placeholder="6 位验证码"><button class="code-btn" id="guardCodeBtn" onclick="sendGuardCode()">获取验证码</button></div></div>' +
       '<button class="btn-primary" onclick="guardCheckCode()">校验并清空</button>' +
-      '<p class="demo-note">演示模式验证码：<b>' + DEMO_CODE + '</b>。真实短信服务未接入，接入位置见代码 SMS_SEND_ENDPOINT。</p>';
+      '<p class="demo-note">真实短信服务未接入：点「获取验证码」会把演示码 <b>' + (DEMO_AUTOFILL ? DEMO_CODE : '') + '</b> 自动填入。校验不通过时数据不会被删除。</p>';
   }
   openSheet(
     '<div class="scrim" onclick="closeSheet()"></div>' +
@@ -1942,7 +2076,12 @@ function sendGuardCode(){
   if(!PHONE_RE.test(phone)){ toast('请输入正确的 11 位手机号'); return; }
   var btn = $('guardCodeBtn'); if(!btn || btn.disabled) return;
   var n = 60; btn.disabled = true; btn.textContent = n + ' 秒后重发';
-  toast('演示验证码：' + DEMO_CODE);
+  if(DEMO_AUTOFILL){
+    var gc = $('guardCode'); if(gc) gc.value = DEMO_CODE;
+    toast('演示模式：验证码 ' + DEMO_CODE + ' 已自动填入');
+  } else {
+    toast('验证码已发送');
+  }
   clearInterval(codeTimer);
   codeTimer = setInterval(function(){
     n--; var b = $('guardCodeBtn');
@@ -1961,6 +2100,10 @@ function guardCheckCode(){
   var code = String(($('guardCode')||{}).value || '').trim();
   var phone = String(($('guardPhone')||{}).value || '').trim();
   if(!PHONE_RE.test(phone)){ toast('请输入正确的 11 位手机号'); return; }
+  if(state.accounts.length && !findAccount(phone)){
+    toast('该手机号未注册，请使用已注册手机号');
+    return;
+  }
   if(code !== DEMO_CODE){ toast('验证码错误，数据未删除'); return; }
   doClearAll();
 }
@@ -2402,28 +2545,35 @@ function maskedPhone(p){ return String(p).slice(0,3) + '****' + String(p).slice(
 function meHTML(){
   var u = state.user;
   var logged = !!(u && u.phone);
+  var acc = logged ? findAccount(u.phone) : null;
+  var hasPW = !!(acc && acc.hash);
   var hero = logged ? (
     '<div class="me-hero"><div class="mh-top">' +
       '<div class="me-avatar">' + ICON.user + '</div>' +
       '<div><div class="mh-name">' + esc(maskedPhone(u.phone)) + '</div>' +
-      '<div class="mh-sub">已登录 · 衣记账户</div></div>' +
-    '</div>' +
-    '<div style="display:flex;gap:8px;margin-top:14px">' +
-      '<button class="mh-btn" style="flex:1" onclick="openAccountSwitch()">切换账号</button>' +
-      '<button class="mh-btn" style="flex:1" onclick="openChangePW()">修改密码</button>' +
-      '<button class="mh-btn" style="flex:1" onclick="askLogout()">退出</button>' +
+      '<div class="mh-sub">已登录 · ' + (hasPW ? '密码保护已开启' : '仅验证码登录') + '</div></div>' +
     '</div></div>'
   ) : (
     '<div class="me-hero"><div class="mh-top">' +
       '<div class="me-avatar">' + ICON.user + '</div>' +
-      '<div><div class="mh-name">未登录</div><div class="mh-sub">登录后可用密码保护清空操作</div></div>' +
+      '<div><div class="mh-name">登录衣记</div><div class="mh-sub">登录后可用密码保护清空操作</div></div>' +
     '</div>' +
-    '<button class="mh-btn" style="margin-top:14px" onclick="openAuth()">手机号登录</button>' +
-    '<button class="mh-btn" style="margin-top:8px;background:transparent;color:#fff;border:1px solid rgba(255,255,255,.4)" onclick="openRegister()">注册新账号</button></div>'
+    '<button class="mh-btn" style="width:100%;margin-top:14px" onclick="openAuth(\'password\')">登录 / 注册</button>' +
+    '<button class="mh-btn" style="width:100%;margin-top:8px;background:transparent;color:#fff;border:1px solid rgba(255,255,255,.45)" onclick="openAuth(\'code\')">验证码快捷登录</button></div>'
   );
+  var security = logged ? (
+    '<div class="mcard" style="margin-top:12px">' +
+      '<h3 style="margin-bottom:6px">账号与安全</h3>' +
+      '<div class="me-kv"><span>当前手机号</span><b>' + esc(maskedPhone(u.phone)) + '</b></div>' +
+      '<div class="me-kv"><span>登录密码</span><b>' + (hasPW ? '已设置' : '未设置') + '</b></div>' +
+      '<button class="mrow" onclick="openChangePW()"><div><b>' + (hasPW ? '修改密码' : '设置登录密码') + '</b><span>' + (hasPW ? '用验证码确认后更新密码' : '设置后可用手机号 + 密码登录') + '</span></div>' + ICON.chev + '</button>' +
+      '<button class="mrow" onclick="openAccountSwitch()"><div><b>切换账号</b><span>本机已保存 ' + state.accounts.length + ' 个账号</span></div>' + ICON.chev + '</button>' +
+      '<button class="mrow danger" onclick="askLogout()"><div><b>退出登录</b><span>不会删除衣服和购买记录</span></div>' + ICON.chev + '</button>' +
+    '</div>'
+  ) : '';
   var batchCount = state.batches.length;
   return '<header class="page-head"><div><div class="eyebrow">账户中心</div><h1>我的</h1></div></header>' +
-    hero +
+    hero + security +
     '<div class="mcard" style="margin-top:12px">' +
       '<h3 style="margin-bottom:6px">购买记录</h3>' +
       '<button class="mrow" onclick="openBatchList()"><div><b>多件购买记录</b><span>' + batchCount + ' 条记录</span></div>' + ICON.chev + '</button>' +
@@ -2431,116 +2581,189 @@ function meHTML(){
     '<div class="mcard" style="margin-top:12px"><h3 style="margin-bottom:6px">账户说明</h3>' +
       '<p class="mhint" style="margin:0">账号只保存在这台设备上，不上传服务器。换设备需重新注册；业务数据（衣服、购买记录）与账号无关，始终保存在本机。</p>' +
     '</div>' +
-    '<p class="ver">衣记 v1.7 · 图片识别 · 多件购买 · 账户保护</p>';
+    '<p class="ver">衣记 v1.8 · 图片识别 · 多件购买 · 账户保护</p>';
 }
-function openAuth(){
-  ui.authMode = 'password';
-  ui.authPhone = (state.user && state.user.phone) || '';
+function authVal(id){ var el = $(id); return el ? String(el.value || '').trim() : ''; }
+function authValRaw(id){ var el = $(id); return el ? String(el.value || '') : ''; }
+function togglePw(id, btn){
+  var el = $(id); if(!el) return;
+  var show = el.type === 'password';
+  el.type = show ? 'text' : 'password';
+  if(btn) btn.textContent = show ? '隐藏' : '显示';
+}
+function authPhoneField(id, value){
+  return '<div class="field"><label>手机号</label><input class="text-input" id="' + id + '" inputmode="numeric" autocomplete="tel" maxlength="11" placeholder="请输入 11 位手机号" value="' + esc(value || '') + '" oninput="ui.authPhone=this.value"></div>';
+}
+function authCodeField(inputId, btnId, phoneId, hint){
+  return '<div class="field"><label>验证码</label><div class="code-row">' +
+    '<input class="text-input" id="' + inputId + '" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6 位验证码">' +
+    '<button type="button" class="code-btn" id="' + btnId + '" onclick="sendCode(\'' + btnId + '\',\'' + phoneId + '\')">获取验证码</button>' +
+  '</div></div>' + (hint ? '<p class="auth-code-note">' + hint + '</p>' : '');
+}
+function authSheetHead(title, closeIcon, sub){
+  return '<div class="sheet-head"><div class="auth-logo" style="margin-bottom:0;width:38px;height:38px;border-radius:12px">' + ICON.hanger + '</div>' +
+    '<button class="icon-btn" onclick="' + (closeIcon || 'closeSheet()') + '">' + ICON.close + '</button></div>' +
+    '<div class="auth-head"><h2>' + title + '</h2>' + (sub ? '<p>' + sub + '</p>' : '') + '</div>';
+}
+function openAuth(mode){
+  ui.authMode = mode === 'code' ? 'code' : 'password';
+  ui.authPhone = (state.user && state.user.phone) || state.lastPhone || ui.authPhone || '';
   ui.authPW = '';
   renderAuth();
 }
 function renderAuth(){
-  var mode = ui.authMode;
+  var mode = ui.authMode === 'code' ? 'code' : 'password';
   var tabs = '<div class="auth-tabs">' +
     '<button class="' + (mode==='password'?'on':'') + '" onclick="ui.authMode=\'password\';renderAuth()">密码登录</button>' +
     '<button class="' + (mode==='code'?'on':'') + '" onclick="ui.authMode=\'code\';renderAuth()">验证码登录</button>' +
   '</div>';
-  var form = mode === 'password' ? (
-    '<div class="field"><label>手机号</label><input class="text-input" id="authPhone" inputmode="numeric" maxlength="11" placeholder="11 位手机号" value="' + esc(ui.authPhone || '') + '" oninput="ui.authPhone=this.value"></div>' +
-    '<div class="field"><label>密码</label><input class="text-input" id="authPW" type="password" placeholder="登录密码" value="' + esc(ui.authPW || '') + '" oninput="ui.authPW=this.value"></div>' +
-    '<button class="btn-primary" onclick="doAuthPassword()">登录</button>' +
-    '<button class="btn-soft" style="width:100%;margin-top:10px" onclick="openRegister()">没有账号？注册</button>' +
-    '<p class="demo-note">密码只存哈希，不明文保存。忘记密码可用验证码登录后在「我的」里重设。</p>'
-  ) : (
-    '<div class="field"><label>手机号</label><input class="text-input" id="authPhone" inputmode="numeric" maxlength="11" placeholder="11 位手机号" value="' + esc(ui.authPhone || '') + '" oninput="ui.authPhone=this.value"></div>' +
-    '<div class="field"><label>验证码</label><div class="code-row"><input class="text-input" id="authCode" inputmode="numeric" maxlength="6" placeholder="6 位验证码"><button class="code-btn" id="codeBtn" onclick="sendCode()">获取验证码</button></div></div>' +
-    '<button class="btn-primary" onclick="doAuthCode()">登录 / 注册</button>' +
-    '<p class="demo-note">未注册的手机号验证通过会自动创建账号。演示模式验证码为 <b>' + DEMO_CODE + '</b>；真实短信服务未接入，接入位置见代码 SMS_SEND_ENDPOINT。</p>'
-  );
+  var phone = authPhoneField('authPhone', ui.authPhone);
+  var form;
+  if(mode === 'password'){
+    form = phone +
+      '<div class="field"><label>密码</label><div class="auth-pw"><input class="text-input" id="authPW" type="password" autocomplete="current-password" placeholder="请输入登录密码" value="' + esc(ui.authPW || '') + '" oninput="ui.authPW=this.value"><button type="button" class="pw-toggle" onclick="togglePw(\'authPW\',this)">显示</button></div></div>' +
+      '<div class="auth-links"><button type="button" class="auth-link" onclick="openReset()">忘记密码？</button><button type="button" class="auth-link" onclick="openRegister()">注册新账号</button></div>' +
+      '<button class="btn-primary" onclick="doAuthPassword()">登录</button>' +
+      '<div class="auth-switch">还没有账号？<button type="button" onclick="openRegister()">立即注册</button></div>' +
+      '<p class="demo-note">账号只保存在本机，不上传服务器。密码以加盐哈希保存。</p>';
+  } else {
+    form = phone +
+      authCodeField('authCode', 'authCodeBtn', 'authPhone', '未注册的手机号验证后会自动创建本机账号。真实短信未接入：点「获取验证码」会把演示码 <b>' + (DEMO_AUTOFILL ? DEMO_CODE : '') + '</b> 自动填入。') +
+      '<button class="btn-primary" onclick="doAuthCode()">登录 / 注册</button>' +
+      '<div class="auth-switch">想用密码登录？<button type="button" onclick="ui.authMode=\'password\';renderAuth()">切换</button></div>';
+  }
   openSheet(
     '<div class="scrim" onclick="closeSheet()"></div>' +
     '<div class="sheet"><div class="grab"></div>' +
-      '<div class="sheet-head"><h2>手机号登录</h2><button class="icon-btn" onclick="closeSheet()">' + ICON.close + '</button></div>' +
+      authSheetHead(mode === 'password' ? '登录衣记' : '验证码登录', null, mode === 'password' ? '用手机号和密码登录你的本机账号' : '没设密码也能登，验证后自动创建账号') +
       tabs + form +
     '</div>'
   );
 }
 function openRegister(){
-  ui.authPhone = ''; ui.authPW = ''; ui.authPW2 = '';
+  ui.authPW = ''; ui.authPW2 = '';
+  if(state.user && state.user.phone && String(ui.authPhone||'') === state.user.phone) ui.authPhone = '';
   renderRegister();
 }
 function renderRegister(){
   openSheet(
     '<div class="scrim" onclick="closeSheet()"></div>' +
     '<div class="sheet"><div class="grab"></div>' +
-      '<div class="sheet-head"><h2>注册账号</h2><button class="icon-btn" onclick="closeSheet()">' + ICON.close + '</button></div>' +
-      '<div class="field"><label>手机号</label><input class="text-input" id="regPhone" inputmode="numeric" maxlength="11" placeholder="11 位手机号" value="' + esc(ui.authPhone||'') + '" oninput="ui.authPhone=this.value"></div>' +
-      '<div class="field"><label>密码</label><input class="text-input" id="regPW" type="password" placeholder="至少 6 位" value="' + esc(ui.authPW||'') + '" oninput="ui.authPW=this.value"></div>' +
-      '<div class="field"><label>确认密码</label><input class="text-input" id="regPW2" type="password" placeholder="再输一次" value="' + esc(ui.authPW2||'') + '" oninput="ui.authPW2=this.value"></div>' +
+      authSheetHead('注册衣记账号') +
+      '<p class="mhint" style="margin:-4px 0 14px">一个手机号对应一个本机账号，注册成功后自动登录。</p>' +
+      authPhoneField('regPhone', ui.authPhone) +
+      authCodeField('regCode', 'regCodeBtn', 'regPhone', '真实短信未接入：点「获取验证码」会把演示码 <b>' + (DEMO_AUTOFILL ? DEMO_CODE : '') + '</b> 自动填入，再设置密码即可。') +
+      '<div class="field"><label>设置密码</label><div class="auth-pw"><input class="text-input" id="regPW" type="password" autocomplete="new-password" placeholder="至少 6 位" value="' + esc(ui.authPW||'') + '" oninput="ui.authPW=this.value"><button type="button" class="pw-toggle" onclick="togglePw(\'regPW\',this)">显示</button></div></div>' +
+      '<div class="field"><label>确认密码</label><input class="text-input" id="regPW2" type="password" autocomplete="new-password" placeholder="再输入一次密码" value="' + esc(ui.authPW2||'') + '" oninput="ui.authPW2=this.value"></div>' +
       '<button class="btn-primary" onclick="doRegister()">注册并登录</button>' +
-      '<button class="btn-soft" style="width:100%;margin-top:10px" onclick="openAuth()">已有账号？登录</button>' +
-      '<p class="demo-note">一个手机号只能注册一次。账号只存在本机，不上传服务器。</p>' +
+      '<div class="auth-switch">已经有账号？<button type="button" onclick="openAuth(\'password\')">去登录</button></div>' +
+    '</div>'
+  );
+}
+function openReset(){
+  ui.authPW = ''; ui.authPW2 = '';
+  renderReset();
+}
+function renderReset(){
+  openSheet(
+    '<div class="scrim" onclick="closeSheet()"></div>' +
+    '<div class="sheet"><div class="grab"></div>' +
+      authSheetHead('找回 / 重置密码') +
+      '<p class="mhint" style="margin:-4px 0 14px">用手机验证码验证身份，然后设置一个新密码。</p>' +
+      authPhoneField('resetPhone', ui.authPhone) +
+      authCodeField('resetCode', 'resetCodeBtn', 'resetPhone', '真实短信未接入：点「获取验证码」会把演示码 <b>' + (DEMO_AUTOFILL ? DEMO_CODE : '') + '</b> 自动填入。') +
+      '<div class="field"><label>新密码</label><div class="auth-pw"><input class="text-input" id="resetPW" type="password" autocomplete="new-password" placeholder="至少 6 位"><button type="button" class="pw-toggle" onclick="togglePw(\'resetPW\',this)">显示</button></div></div>' +
+      '<div class="field"><label>确认新密码</label><input class="text-input" id="resetPW2" type="password" autocomplete="new-password" placeholder="再输入一次新密码"></div>' +
+      '<button class="btn-primary" onclick="doResetPW()">重置密码</button>' +
+      '<div class="auth-switch">想起来了？<button type="button" onclick="openAuth(\'password\')">返回登录</button></div>' +
     '</div>'
   );
 }
 function doRegister(){
-  var phone = String(ui.authPhone||'').trim();
-  var pw = String(ui.authPW||''), pw2 = String(ui.authPW2||'');
+  var phone = authVal('regPhone') || String(ui.authPhone||'').trim();
+  var code = authVal('regCode');
+  var pw = authValRaw('regPW') || String(ui.authPW || '');
+  var pw2 = authValRaw('regPW2') || String(ui.authPW2 || '');
   if(!PHONE_RE.test(phone)){ toast('请输入正确的 11 位手机号'); return; }
+  if(code !== DEMO_CODE){ toast('验证码错误，请先获取验证码'); return; }
   if(pw.length < 6){ toast('密码至少 6 位'); return; }
   if(pw !== pw2){ toast('两次密码不一致'); return; }
   if(findAccount(phone)){ toast('该手机号已注册，请直接登录'); return; }
   var salt = makeSalt();
   state.accounts.push({ phone:phone, salt:salt, hash:hashPW(pw, salt), createdAt:Date.now() });
-  finishLogin(phone, '注册成功');
+  ui.authPhone = phone;
+  finishLogin(phone, '注册成功，已自动登录');
+}
+function doResetPW(){
+  var phone = authVal('resetPhone') || String(ui.authPhone || '').trim();
+  var code = authVal('resetCode');
+  var pw = authValRaw('resetPW');
+  var pw2 = authValRaw('resetPW2');
+  if(!PHONE_RE.test(phone)){ toast('请输入正确的 11 位手机号'); return; }
+  if(code !== DEMO_CODE){ toast('验证码错误，请输入演示验证码 ' + DEMO_CODE); return; }
+  if(pw.length < 6){ toast('新密码至少 6 位'); return; }
+  if(pw !== pw2){ toast('两次新密码不一致'); return; }
+  var acc = findAccount(phone);
+  if(!acc){ toast('该手机号还没有注册，请先注册'); return; }
+  acc.salt = makeSalt(); acc.hash = hashPW(pw, acc.salt);
+  if(state.account && state.account.phone === phone) state.account = { phone:acc.phone, salt:acc.salt, hash:acc.hash };
+  ui.authPhone = phone; ui.authMode = 'password'; ui.authPW = '';
+  save(); renderAuth(); toast('密码已重置，请用新密码登录');
 }
 var codeTimer = null;
-function sendCode(){
-  var phone = String(ui.authPhone || '').trim();
+function sendCode(btnId, phoneId){
+  var phone = authVal(phoneId) || String(ui.authPhone || '').trim();
   if(!PHONE_RE.test(phone)){ toast('请输入正确的 11 位手机号'); return; }
-  var btn = $('codeBtn'); if(!btn || btn.disabled) return;
+  var btn = $(btnId); if(!btn || btn.disabled) return;
   var n = 60;
   btn.disabled = true; btn.textContent = n + ' 秒后重发';
-  toast('演示验证码：' + DEMO_CODE);
+  var codeEl = $(String(btnId || '').replace(/Btn$/, ''));
+  if(DEMO_AUTOFILL){
+    if(codeEl) codeEl.value = DEMO_CODE;
+    toast('演示模式：验证码 ' + DEMO_CODE + ' 已自动填入');
+  } else {
+    toast('验证码已发送');
+  }
   clearInterval(codeTimer);
   codeTimer = setInterval(function(){
     n--;
-    var b = $('codeBtn');
+    var b = $(btnId);
     if(!b || n <= 0){ clearInterval(codeTimer); if(b){ b.disabled=false; b.textContent='重新获取'; } return; }
     b.textContent = n + ' 秒后重发';
   }, 1000);
 }
 function doAuthPassword(){
-  var phone = String(ui.authPhone || '').trim();
-  var pw = String(ui.authPW || '');
+  var phone = authVal('authPhone') || String(ui.authPhone || '').trim();
+  var pw = authValRaw('authPW') || String(ui.authPW || '');
   if(!PHONE_RE.test(phone)){ toast('请输入正确的 11 位手机号'); return; }
   if(pw.length < 6){ toast('密码至少 6 位'); return; }
   var acc = findAccount(phone);
   if(!acc){ toast('该手机号未注册，请先注册'); return; }
-  if(!acc.hash){ toast('该账号未设置密码，请用验证码登录'); return; }
+  if(!acc.hash){ toast('该账号还没有设置密码，请用验证码登录后在「我的」设置'); return; }
   if(acc.hash !== hashPW(pw, acc.salt)){ toast('密码错误'); return; }
   finishLogin(phone);
 }
 function doAuthCode(){
-  var phone = String(ui.authPhone || '').trim();
-  var code = String(($('authCode')||{}).value || '').trim();
+  var phone = authVal('authPhone') || String(ui.authPhone || '').trim();
+  var code = authVal('authCode');
   if(!PHONE_RE.test(phone)){ toast('请输入正确的 11 位手机号'); return; }
-  if(code !== DEMO_CODE){ toast('验证码错误'); return; }
+  if(code !== DEMO_CODE){ toast('验证码错误，请输入演示验证码 ' + DEMO_CODE); return; }
   var acc = findAccount(phone);
   if(!acc){ acc = { phone:phone, salt:makeSalt(), hash:'', createdAt:Date.now() }; state.accounts.push(acc); }
-  finishLogin(phone, acc.hash ? '登录成功' : '登录成功 · 可用验证码修改密码');
+  finishLogin(phone, acc.hash ? '登录成功' : '已登录 · 可到「我的」设置密码');
 }
 function finishLogin(phone, msg){
+  phone = String(phone || '').trim();
+  state.lastPhone = phone;
   state.user = { phone:phone, loginAt:Date.now() };
-  if(!state.account || state.account.phone !== phone){
-    var acc = findAccount(phone);
-    state.account = acc ? { phone:acc.phone, salt:acc.salt, hash:acc.hash } : null;
-  }
+  var acc = findAccount(phone);
+  state.account = acc ? { phone:acc.phone, salt:acc.salt, hash:acc.hash } : null;
+  ui.authPhone = phone;
   save(); closeSheet(); render();
   toast(msg || '登录成功');
 }
 function askLogout(){
-  confirmCb = function(){ state.user = null; save(); render(); toast('已退出登录'); };
+  confirmCb = function(){ state.user = null; state.account = null; save(); render(); toast('已退出登录'); };
   openSheet(
     '<div class="scrim" onclick="closeSheet()"></div>' +
     '<div class="sheet"><div class="grab"></div>' +
@@ -2553,7 +2776,7 @@ function openAccountSwitch(){
   if(!state.accounts.length){ toast('还没有注册账号'); return; }
   var list = state.accounts.map(function(a){
     var cur = state.user && state.user.phone === a.phone;
-    return '<button class="mrow" onclick="switchAccount(\'' + a.phone + '\')"><div><b>' + esc(maskedPhone(a.phone)) + (cur?' · 当前':'') + '</b><span>' + (a.hash?'已设密码':'仅验证码') + '</span></div>' + ICON.chev + '</button>';
+    return '<button class="mrow" onclick="switchAccount(\'' + a.phone + '\')"><div><b>' + esc(maskedPhone(a.phone)) + (cur?' · 当前':'') + '</b><span>' + (a.hash?'已设密码':'仅验证码登录') + '</span></div>' + ICON.chev + '</button>';
   }).join('');
   openSheet(
     '<div class="scrim" onclick="closeSheet()"></div>' +
@@ -2566,6 +2789,7 @@ function openAccountSwitch(){
 }
 function switchAccount(phone){
   var acc = findAccount(phone); if(!acc) return;
+  state.lastPhone = phone;
   state.user = { phone:phone, loginAt:Date.now() };
   state.account = { phone:acc.phone, salt:acc.salt, hash:acc.hash };
   save(); closeSheet(); render(); toast('已切换到 ' + maskedPhone(phone));
@@ -2573,34 +2797,36 @@ function switchAccount(phone){
 function openChangePW(){
   var u = state.user;
   if(!u){ toast('请先登录'); return; }
+  var acc = findAccount(u.phone);
+  var hasHash = !!(acc && acc.hash);
   openSheet(
     '<div class="scrim" onclick="closeSheet()"></div>' +
     '<div class="sheet"><div class="grab"></div>' +
-      '<div class="sheet-head"><h2>修改密码</h2><button class="icon-btn" onclick="closeSheet()">' + ICON.close + '</button></div>' +
-      '<div class="field"><label>手机号</label><input class="text-input" id="cpPhone" inputmode="numeric" maxlength="11" value="' + esc(u.phone) + '" oninput="ui.authPhone=this.value"></div>' +
-      '<div class="field"><label>验证码</label><div class="code-row"><input class="text-input" id="cpCode" inputmode="numeric" maxlength="6" placeholder="6 位验证码"><button class="code-btn" id="codeBtn" onclick="sendCode()">获取验证码</button></div></div>' +
-      '<div class="field"><label>新密码</label><input class="text-input" id="cpPW" type="password" placeholder="至少 6 位"></div>' +
-      '<button class="btn-primary" onclick="doChangePW()">确认修改</button>' +
-      '<p class="demo-note">演示验证码 <b>' + DEMO_CODE + '</b>。真实短信服务未接入。</p>' +
+      authSheetHead(hasHash ? '修改密码' : '设置密码') +
+      '<p class="mhint" style="margin:-4px 0 14px">手机号：<b>' + esc(maskedPhone(u.phone)) + '</b>，用验证码确认本人操作。</p>' +
+      '<div class="field"><label>手机号</label><input class="text-input" id="cpPhone" readonly value="' + esc(u.phone) + '"></div>' +
+      authCodeField('cpCode', 'cpCodeBtn', 'cpPhone', '真实短信未接入：点「获取验证码」会把演示码 <b>' + (DEMO_AUTOFILL ? DEMO_CODE : '') + '</b> 自动填入。') +
+      '<div class="field"><label>新密码</label><div class="auth-pw"><input class="text-input" id="cpPW" type="password" autocomplete="new-password" placeholder="至少 6 位"><button type="button" class="pw-toggle" onclick="togglePw(\'cpPW\',this)">显示</button></div></div>' +
+      '<div class="field"><label>确认新密码</label><input class="text-input" id="cpPW2" type="password" autocomplete="new-password" placeholder="再输入一次新密码"></div>' +
+      '<button class="btn-primary" onclick="doChangePW()">' + (hasHash ? '确认修改' : '设置密码') + '</button>' +
     '</div>'
   );
-  ui.authPhone = u.phone;
 }
 function doChangePW(){
   var current = state.user && state.user.phone;
   if(!current){ toast('请先登录'); return; }
-  var phone = String(ui.authPhone||'').trim();
-  if(phone !== current){ toast('只能修改当前登录账号的密码'); return; }
-  var code = String(($('cpCode')||{}).value||'').trim();
-  var pw = String(($('cpPW')||{}).value||'');
-  if(!PHONE_RE.test(phone)){ toast('手机号不正确'); return; }
-  if(code !== DEMO_CODE){ toast('验证码错误'); return; }
+  var code = authVal('cpCode');
+  var pw = authValRaw('cpPW');
+  var pw2 = authValRaw('cpPW2');
+  if(code !== DEMO_CODE){ toast('验证码错误，请输入演示验证码 ' + DEMO_CODE); return; }
   if(pw.length < 6){ toast('新密码至少 6 位'); return; }
-  var acc = findAccount(phone);
-  if(!acc){ toast('该手机号未注册'); return; }
+  if(pw !== pw2){ toast('两次新密码不一致'); return; }
+  var acc = findAccount(current);
+  if(!acc){ toast('当前账号不存在，请重新登录'); return; }
+  var wasSet = !!acc.hash;
   acc.salt = makeSalt(); acc.hash = hashPW(pw, acc.salt);
   state.account = { phone:acc.phone, salt:acc.salt, hash:acc.hash };
-  save(); closeSheet(); render(); toast('密码已修改');
+  save(); closeSheet(); render(); toast(wasSet ? '密码已更新' : '密码已设置');
 }
 function batchMatchesQuery(b, q){
   q = String(q || '').trim().toLowerCase();
