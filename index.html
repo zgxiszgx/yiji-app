@@ -466,6 +466,16 @@
   .recog-found .rf-row span{color:#237A56}
   .recog-found .rf-row b{font-weight:700;text-align:right}
   .swatch{display:inline-block;width:12px;height:12px;border-radius:50%;border:1px solid rgba(0,0,0,.15);vertical-align:-1px;margin-right:5px}
+  .scan-sum{background:var(--green-soft);border:1px solid rgba(31,157,107,.2);border-radius:14px;padding:12px 14px;margin-bottom:12px}
+  .scan-sum-h{display:flex;align-items:center;gap:7px;font-size:12px;color:#237A56;margin-bottom:8px}
+  .scan-sum-h svg{width:16px;height:16px}
+  .scan-sum-h b{font-size:13px}
+  .scan-sum-h span{margin-left:auto;font-size:10.5px;opacity:.85}
+  .scan-sum-row{display:flex;align-items:center;gap:8px;font-size:12.5px;padding:3px 0}
+  .scan-sum-row span{color:#237A56;min-width:36px}
+  .scan-sum-row b{font-weight:700}
+  .scan-sum-row em{margin-left:auto;font-style:normal;font-size:10.5px;color:#237A56;background:rgba(255,255,255,.6);border-radius:7px;padding:2px 7px}
+  .scan-sum p{font-size:11px;color:#237A56;line-height:1.5;margin:8px 0 0}
   .recog-loading{text-align:center;padding:26px 10px;color:var(--muted);font-size:13px}
   .recog-loading .spin{width:26px;height:26px;border:3px solid var(--line);border-top-color:var(--accent);border-radius:50%;margin:0 auto 12px;animation:spin .8s linear infinite}
   @keyframes spin{to{transform:rotate(360deg)}}
@@ -687,6 +697,10 @@ function normalizeItem(it){
       source: String(it.recognized.source || ''),
       colorHex: safeHex(it.recognized.colorHex),
       barcode: String(it.recognized.barcode || ''),
+      pattern: String(it.recognized.pattern || ''),
+      features: (it.recognized.features && typeof it.recognized.features === 'object') ? it.recognized.features : {},
+      categoryConfidence: Number(it.recognized.categoryConfidence) || 0,
+      sizeConfidence: Number(it.recognized.sizeConfidence) || 0,
       at: Number(it.recognized.at) || 0
     };
   } else { it.recognized = null; }
@@ -713,6 +727,7 @@ function normalizeBatch(b){
   b.totalPrice = n2(b.totalPrice);
   b.manualTotal = !!b.manualTotal;
   b.note = String(b.note || '').slice(0,60);
+  b.source = String(b.source || '');
   b.createdAt = Number(b.createdAt) || Date.now();
   return b;
 }
@@ -1236,7 +1251,7 @@ function manageHTML(){
       '<button class="mrow" onclick="seedDemo()"><div><b>载入示例数据</b><span>10 件示例衣服，先看看效果</span></div>' + ICON.chev + '</button>' +
       '<button class="mrow danger" onclick="askClear()"><div><b>清空所有数据</b><span>恢复为初始状态</span></div>' + ICON.chev + '</button>' +
     '</div>' +
-    '<p class="ver">衣记 v1.8 · 数据只保存在这台手机上</p>';
+    '<p class="ver">衣记 v1.9 · 数据只保存在这台手机上</p>';
 }
 
 /* ================= 详情 ================= */
@@ -1434,6 +1449,7 @@ function delStripHTML(type, name){
 }
 function renderForm(){
   var isEdit = !!draft.id;
+  var isScan = !!draft._scan;
   var prevSheet = document.querySelector('#sheetLayer.open .sheet');
   var prevScroll = prevSheet ? prevSheet.scrollTop : 0;
   var delmCat = ui.formDel === 'cat';
@@ -1476,7 +1492,8 @@ function renderForm(){
     '<div class="scrim" onclick="closeSheet()"></div>' +
     '<div class="sheet form-sheet">' +
       '<div class="grab"></div>' +
-      '<div class="sheet-head"><h2>' + (isEdit ? '修改衣服' : '添加衣服') + '</h2><button class="icon-btn" onclick="closeSheet()">' + ICON.close + '</button></div>' +
+      '<div class="sheet-head"><h2>' + (isScan ? '识别核对 · 补全信息' : (isEdit ? '修改衣服' : '添加衣服')) + '</h2><button class="icon-btn" onclick="closeSheet()">' + ICON.close + '</button></div>' +
+      (isScan ? scanSummaryHTML(draft) : '') +
 
       '<label class="photo-field">' +
         (draft.photo
@@ -1522,7 +1539,7 @@ function renderForm(){
         '<button type="button" class="switch ' + (draft.sold ? 'on' : '') + '" onclick="formToggleSold()"><i></i></button></div>' +
       (draft.sold ? '<div class="field" style="margin-top:10px"><label>售出日期</label><input type="date" class="text-input" value="' + esc(draft.soldAt || todayStr()) + '" onchange="draft.soldAt=this.value"></div>' : '') +
 
-      '<button class="btn-primary" style="margin-top:12px" onclick="formSave()">' + (isEdit ? '保存修改' : '保存') + '</button>' +
+      '<button class="btn-primary" style="margin-top:12px" onclick="formSave()">' + (isScan ? '确认并记入购买记录' : (isEdit ? '保存修改' : '保存')) + '</button>' +
     '</div>'
   );
   if(ui.formAdd === 'cat'){
@@ -1665,6 +1682,7 @@ function formSave(){
   if(!draft.color){ toast('请选择颜色'); return; }
   if(!draft.size){ toast('请选择尺码'); return; }
   var old = draft.id ? state.items.find(function(x){ return x.id === draft.id; }) : null;
+  var isScan = !!draft._scan;
   var item = {
     id: draft.id || uid(),
     category: draft.category,
@@ -1678,15 +1696,42 @@ function formSave(){
     soldAt: draft.sold ? (draft.soldAt || todayStr()) : '',
     createdAt: old ? old.createdAt : Date.now()
   };
+  if(isScan && draft._scanInfo){
+    item.recognized = draft._scanInfo;
+    item.barcode = String(draft._scanInfo.barcode || '');
+  }
   if(old){
     var idx = state.items.findIndex(function(x){ return x.id === old.id; });
     if(idx >= 0) state.items[idx] = item; else state.items.unshift(item);
   } else {
     state.items.unshift(item);
   }
+  if(isScan && !old){ createRecognizeBatch(item); }
   var wasEdit = !!draft.id;
   save(); closeSheet(); render();
-  toast(wasEdit ? '已保存修改' : '已添加这件衣服');
+  toast(isScan ? '已添加并记入购买记录' : (wasEdit ? '已保存修改' : '已添加这件衣服'));
+}
+function createRecognizeBatch(item){
+  var now = Date.now();
+  var lineId = uid();
+  var line = {
+    lineId: lineId, name:item.name || '', category:item.category,
+    color:item.color, colorHex:item.colorHex, size:item.size,
+    cost:n2(item.cost), price:n2(item.price), qty:1
+  };
+  var batchId = uid();
+  item.batchId = batchId;
+  item.batchLineId = lineId;
+  state.batches.unshift({
+    id: batchId,
+    items: [line],
+    totalCost: n2(item.cost),
+    totalPrice: n2(item.price),
+    manualTotal: false,
+    note: '图片识别',
+    createdAt: now,
+    source: 'image-recognize'
+  });
 }
 
 /* ================= 管理：类别 / 颜色 / 尺码 增删改查 ================= */
@@ -2122,7 +2167,7 @@ function openAddMenu(){
 }
 
 /* ================= v1.5：图片识别录入 ================= */
-var scanState = { draft:null, active:false };
+var scanState = { active:false };
 function closeScan(){ closeSheet(); }
 function openImageRecognize(){
   scanState.active = true;
@@ -2130,14 +2175,14 @@ function openImageRecognize(){
     '<div class="scrim" onclick="closeScan()"></div>' +
     '<div class="sheet"><div class="grab"></div>' +
       '<div class="sheet-head"><h2>图片识别</h2><button class="icon-btn" onclick="closeScan()">' + ICON.close + '</button></div>' +
-      '<p class="field-note" style="margin-bottom:12px">拍照或从相册选一张衣服图片，App 会识别图片里的颜色、条码等信息并帮你填入，确认后才写入库存。</p>' +
+      '<p class="field-note" style="margin-bottom:12px">拍照或从相册选一张衣服图片，App 会分析主色调、图案、条码，并推测类别、建议尺码；你可在下一步自由增删改，确认后记入购买记录。</p>' +
       '<div class="recog-actions">' +
         '<button class="recog-btn" onclick="$(\'recogCamera\').click()">' + ICON.camera + '<b>拍照识别</b><span>调用相机</span></button>' +
         '<button class="recog-btn" onclick="$(\'recogAlbum\').click()">' + ICON.scan + '<b>从相册选</b><span>访问照片</span></button>' +
       '</div>' +
       '<input type="file" accept="image/*" id="recogCamera" capture="environment" hidden onchange="onRecognizeImage(this)">' +
       '<input type="file" accept="image/*" id="recogAlbum" hidden onchange="onRecognizeImage(this)">' +
-      '<div class="warn-strip">识别仅作辅助：颜色、条码来自图片分析，名称/尺码/进价/售价需你核对补全。</div>' +
+      '<div class="warn-strip">识别仅作辅助：颜色、图案、条码来自图片分析；类别为推测、尺码为常见建议，都需你核对。图片不会上传服务器。</div>' +
       '<div class="scan-manual">' +
         '<input class="text-input" id="scanCode" inputmode="numeric" placeholder="也可手动输入条码" maxlength="30">' +
         '<button class="mini-ok" onclick="scanLookup()">识别</button>' +
@@ -2166,23 +2211,83 @@ function rgbToHex(r,g,b){
   var h = function(x){ var s = Math.max(0,Math.min(255,Math.round(x))).toString(16); return s.length<2?'0'+s:s; };
   return '#' + h(r) + h(g) + h(b);
 }
+function rgbToHsl(r,g,b){
+  r/=255; g/=255; b/=255;
+  var mx=Math.max(r,g,b), mn=Math.min(r,g,b), d=mx-mn, h=0, s=0, l=(mx+mn)/2;
+  if(d>0){
+    s = l>0.5 ? d/(2-mx-mn) : d/(mx+mn);
+    if(mx===r) h=((g-b)/d)%6;
+    else if(mx===g) h=(b-r)/d+2;
+    else h=(r-g)/d+4;
+    h=(h*60+360)%360;
+  }
+  return {h:h, s:s, l:l};
+}
+// 纯逻辑：按主体宽高比推测类别（图片无法确认，标注为"推测"）
+function guessCategoryFromFeatures(f){
+  var first = state.cats[0] || '外套';
+  if(!state.cats.length) return {category:first, confidence:0};
+  if(f.aspect < 0.82){
+    return { category: state.cats.indexOf('裤子')>=0 ? '裤子' : first, confidence:0.55 };
+  }
+  if(f.aspect > 1.25){
+    if(state.cats.indexOf('外套')>=0) return {category:'外套', confidence:0.5};
+    if(state.cats.indexOf('短袖')>=0) return {category:'短袖', confidence:0.45};
+    return {category:first, confidence:0.35};
+  }
+  if(state.cats.indexOf('卫衣')>=0) return {category:'卫衣', confidence:0.4};
+  if(state.cats.indexOf('短袖')>=0) return {category:'短袖', confidence:0.4};
+  return {category:first, confidence:0.35};
+}
+// 纯逻辑：按类别给常见尺码建议（图片无法确认，标注为"建议"）
+function suggestSizeFromCategory(category){
+  if(state.sizes.indexOf('31')>=0 && category==='裤子') return {size:'31', confidence:0.3};
+  if(state.sizes.indexOf('L')>=0 && category==='外套') return {size:'L', confidence:0.3};
+  if(state.sizes.indexOf('M')>=0) return {size:'M', confidence:0.3};
+  return {size:(state.sizes[0]||'均码'), confidence:0.25};
+}
+function classifyPattern(stats){
+  if(stats.colorCount>=8) return '印花';
+  if(stats.colorCount>=4 && stats.satStd>=16) return '条纹/混色';
+  return '纯色';
+}
 function analyzeImage(dataUrl){
   return new Promise(function(resolve){
-    var out = { color:'', colorHex:'', barcode:'', source:'图片分析' };
+    var out = {
+      color:'', colorHex:'', barcode:'', source:'图片分析',
+      category:'', categoryConfidence:0, size:'', sizeConfidence:0,
+      pattern:'', features:{}
+    };
     var img = new Image();
     img.onload = function(){
       try{
         var c = document.createElement('canvas');
-        var w = c.width = 60, h = c.height = 60;
+        var W = c.width = 72, H = c.height = 72;
         var ctx = c.getContext('2d');
-        ctx.drawImage(img, 0, 0, w, h);
-        var d = ctx.getImageData(0,0,w,h).data;
+        ctx.drawImage(img, 0, 0, W, H);
+        var d = ctx.getImageData(0,0,W,H).data;
+        var bgR=0,bgG=0,bgB=0,bgN=0;
+        for(var i0=0;i0<d.length;i0+=4){ bgR+=d[i0]; bgG+=d[i0+1]; bgB+=d[i0+2]; bgN++; }
+        bgR/=bgN; bgG/=bgN; bgB/=bgN;
         var rs=0,gs=0,bs=0,n=0;
-        for(var i=0;i<d.length;i+=4){
-          var r=d[i],g=d[i+1],b=d[i+2],a=d[i+3];
-          var mx=Math.max(r,g,b),mn=Math.min(r,g,b);
-          if(a<128 || mx<32 || mx-mn<18) continue;
-          rs+=r; gs+=g; bs+=b; n++;
+        var minx=W,miny=H,maxx=0,maxy=0;
+        var hues={}, satSum=0, lightSum=0, satSq=0, subjectN=0;
+        for(var y=0;y<H;y++){
+          for(var x=0;x<W;x++){
+            var idx=(y*W+x)*4;
+            var r=d[idx],g=d[idx+1],b=d[idx+2],a=d[idx+3];
+            if(a<128) continue;
+            var cx=Math.abs(x-W/2)/(W/2), cy=Math.abs(y-H/2)/(H/2);
+            if(cx>0.82 || cy>0.82) continue;
+            var hsl = rgbToHsl(r,g,b);
+            if(hsl.l>0.9 && hsl.s<0.12) continue;
+            rs+=r; gs+=g; bs+=b; n++;
+            if(x<minx)minx=x; if(x>maxx)maxx=x; if(y<miny)miny=y; if(y>maxy)maxy=y;
+            satSum+=hsl.s; lightSum+=hsl.l; satSq+=hsl.s*hsl.s;
+            subjectN++;
+            var hb=Math.floor(hsl.h/30);
+            hues[hb]=(hues[hb]||0)+1;
+          }
         }
         if(n>0){
           var ar=rs/n,ag=gs/n,ab=bs/n;
@@ -2195,13 +2300,29 @@ function analyzeImage(dataUrl){
             if(dist<bd){ bd=dist; best=col.name; }
           });
           out.color = best || (state.colors[0]?state.colors[0].name:'黑');
+          var bw=Math.max(1,maxx-minx+1), bh=Math.max(1,maxy-miny+1);
+          var colorCount = Object.keys(hues).filter(function(k){return hues[k]>=subjectN*0.04;}).length;
+          var satMean = subjectN? satSum/subjectN:0;
+          var satStd = subjectN? Math.sqrt(Math.max(0,satSq/subjectN - satMean*satMean))*100:0;
+          out.features = {
+            aspect: Math.round((bw/bh)*100)/100,
+            colorCount: colorCount,
+            satMean: Math.round(satMean*100)/100,
+            lightMean: subjectN? Math.round((lightSum/subjectN)*100)/100:0,
+            cover: Math.round((subjectN/(W*H))*100)/100
+          };
+          var g1 = guessCategoryFromFeatures(out.features);
+          out.category = g1.category; out.categoryConfidence = g1.confidence;
+          var s1 = suggestSizeFromCategory(out.category);
+          out.size = s1.size; out.sizeConfidence = s1.confidence;
+          out.pattern = classifyPattern({colorCount:colorCount, satStd:satStd});
         }
       }catch(e){}
       if(typeof window.BarcodeDetector === 'function'){
         try{
           var detector = new window.BarcodeDetector({ formats:['ean_13','ean_8','upc_a','code_128','code_39','qr_code'] });
           detector.detect(img).then(function(codes){
-            if(codes && codes.length) out.barcode = codes[0].rawValue;
+            if(codes && codes.length){ out.barcode = codes[0].rawValue; out.source = '图片分析 + 条码'; }
             resolve(out);
           }).catch(function(){ resolve(out); });
           return;
@@ -2227,87 +2348,54 @@ function lookupBarcode(code){
   return r;
 }
 function openRecognizeConfirm(photoUrl, info){
-  var nameHint = '';
-  if(info.barcode){
-    var b = lookupBarcode(info.barcode);
-    nameHint = b.name || '';
-  }
+  info = info || {};
   var matchedColor = info.color || (state.colors[0]?state.colors[0].name:'黑');
   var colorObj = state.colors.find(function(c){ return c.name === matchedColor; });
-  scanState.draft = {
-    barcode: info.barcode || '',
+  var cat = (info.category && state.cats.indexOf(info.category)>=0) ? info.category : (state.cats[0]||'');
+  var sz = (info.size && state.sizes.indexOf(info.size)>=0) ? info.size : (state.sizes[0]||'均码');
+  var nameHint = info.barcode ? (lookupBarcode(info.barcode).name || '') : '';
+  draft = {
+    id: null,
+    photo: photoUrl || '',
+    category: cat,
     name: nameHint,
-    category: state.cats[0],
     color: matchedColor,
     colorHex: colorObj ? colorObj.hex : safeHex(info.colorHex),
-    size: state.sizes[0] || '均码',
-    cost: '', price: '', photo: photoUrl || '',
-    source: info.source || '图片分析'
+    size: sz,
+    cost: '', price: '',
+    sold: false, soldAt: todayStr(),
+    _newCat:'', _newColor:'', _newSize:'',
+    _scan: true,
+    _scanInfo: {
+      source: info.source || '图片分析',
+      barcode: info.barcode || '',
+      colorHex: safeHex(info.colorHex),
+      pattern: info.pattern || '',
+      features: info.features || {},
+      categoryConfidence: Number(info.categoryConfidence)||0,
+      sizeConfidence: Number(info.sizeConfidence)||0,
+      at: Date.now()
+    }
   };
-  renderScanConfirm();
+  ui.formAdd = null; window._fHex = null;
+  renderForm();
 }
-function renderScanConfirm(){
-  var d = scanState.draft;
-  var cats = state.cats.map(function(c){ return '<button type="button" class="chip ' + (d.category===c?'on':'') + '" onclick="scanSetCat(\'' + esc(c) + '\')">' + esc(c) + '</button>'; }).join('');
-  var colors = state.colors.map(function(c){ return '<button type="button" class="chip ' + (d.color===c.name?'on':'') + '" onclick="scanSetColor(\'' + esc(c.name) + '\')"><i class="dot" style="background:' + safeHex(c.hex) + '"></i>' + esc(c.name) + '</button>'; }).join('');
-  var sizes = sizeGroupHTML(function(s){ return '<button type="button" class="chip ' + (d.size===s?'on':'') + '" onclick="scanSetSize(\'' + esc(s) + '\')">' + esc(s) + '</button>'; });
-  var profit = parseMoney(d.price) - parseMoney(d.cost);
-  var found = '<div class="recog-found"><h4>识别到的信息</h4>' +
-    '<div class="rf-row"><span>图片</span><b>' + (d.photo ? '已读取' : '无') + '</b></div>' +
-    '<div class="rf-row"><span>主色调</span><b><i class="swatch" style="background:' + safeHex(d.colorHex) + '"></i>' + esc(d.color) + '</b></div>' +
-    '<div class="rf-row"><span>条码</span><b>' + (d.barcode ? esc(d.barcode) : '未识别到') + '</b></div>' +
-    '<div class="rf-row"><span>来源</span><b>' + esc(d.source || '图片分析') + '</b></div>' +
+function scanSummaryHTML(d){
+  var info = d._scanInfo || {};
+  var level = function(v){ return v>=0.5 ? '较可靠' : (v>=0.35 ? '供参考' : '请确认'); };
+  var row = function(label, value, note){
+    return '<div class="scan-sum-row"><span>' + label + '</span><b>' + value + '</b>' + (note ? '<em>' + note + '</em>' : '') + '</div>';
+  };
+  return '<div class="scan-sum">' +
+    '<div class="scan-sum-h">' + ICON.scan + '<b>识别结果</b><span>来源：' + esc(info.source || '图片分析') + '</span></div>' +
+    row('颜色', '<i class="swatch" style="background:' + safeHex(d.colorHex) + '"></i>' + esc(d.color), '识别') +
+    row('类别', esc(d.category), '推测 · ' + level(info.categoryConfidence)) +
+    row('尺码', esc(d.size), '建议 · ' + level(info.sizeConfidence)) +
+    (info.pattern ? row('图案', esc(info.pattern), '识别') : '') +
+    (info.barcode ? row('条码', esc(info.barcode), '识别') : '') +
+    '<p>请核对下方信息，类别 / 颜色 / 尺码都可增删修改，确认后记入购买记录。</p>' +
   '</div>';
-  var preview = d.photo ? '<div class="recog-preview"><img src="' + d.photo + '" alt="识别图片"></div>' : '';
-  openSheet(
-    '<div class="scrim" onclick="closeScan()"></div>' +
-    '<div class="sheet form-sheet"><div class="grab"></div>' +
-      '<div class="sheet-head"><h2>核对识别结果</h2><button class="icon-btn" onclick="closeScan()">' + ICON.close + '</button></div>' +
-      preview + found +
-      '<div class="warn-strip">识别仅作辅助，请核对并补全下方信息。名称、进价、售价必填，确认后才写入库存。</div>' +
-      '<div class="field"><label>名称</label><input class="text-input" maxlength="20" placeholder="如：短款羽绒服" value="' + esc(d.name) + '" oninput="scanState.draft.name=this.value"></div>' +
-      '<div class="field"><label>类别</label><div class="chips">' + cats + '</div></div>' +
-      '<div class="field"><label>颜色</label><div class="chips">' + colors + '</div></div>' +
-      '<div class="field"><label>尺码</label><div class="size-groups">' + sizes + '</div></div>' +
-      '<div class="row2">' +
-        '<div class="field" style="margin-bottom:0"><label>进价</label><div class="money-input"><span>¥</span><input id="scanCost" inputmode="decimal" placeholder="0" value="' + esc(d.cost) + '" oninput="scanState.draft.cost=this.value;scanProfit()"></div></div>' +
-        '<div class="field" style="margin-bottom:0"><label>售价</label><div class="money-input"><span>¥</span><input id="scanPrice" inputmode="decimal" placeholder="0" value="' + esc(d.price) + '" oninput="scanState.draft.price=this.value;scanProfit()"></div></div>' +
-      '</div>' +
-      '<div class="profit-strip" style="margin-top:10px"><span>利润</span><b id="scanProfit" class="' + (profit<0?'neg':'') + '">' + signedMoney(profit) + '</b></div>' +
-      '<button class="btn-primary" style="margin-top:12px" onclick="scanConfirmSave()">确认添加</button>' +
-    '</div>'
-  );
 }
-function scanProfit(){
-  var el = $('scanProfit'); if(!el) return;
-  var d = scanState.draft;
-  var p = parseMoney(d.price) - parseMoney(d.cost);
-  el.textContent = signedMoney(p);
-  el.className = p < 0 ? 'neg' : '';
-}
-function scanSetCat(c){ scanState.draft.category = c; renderScanConfirm(); }
-function scanSetColor(n){ var x = state.colors.find(function(c){return c.name===n;}); if(x){ scanState.draft.color=n; scanState.draft.colorHex=x.hex; } renderScanConfirm(); }
-function scanSetSize(s){ scanState.draft.size = s; renderScanConfirm(); }
-function scanConfirmSave(){
-  var d = scanState.draft;
-  var name = String(d.name||'').trim();
-  if(!name){ toast('请填写名称'); return; }
-  if(!isNum(String(d.cost).trim())){ toast('请填写进价'); return; }
-  if(!isNum(String(d.price).trim())){ toast('请填写售价'); return; }
-  var cost = n2(parseFloat(d.cost)), price = n2(parseFloat(d.price));
-  if(cost < 0 || price < 0){ toast('价格不能为负数'); return; }
-  var item = {
-    id: uid(), category: d.category, name: name.slice(0,20),
-    color: d.color, colorHex: safeHex(d.colorHex), size: d.size,
-    cost: cost, price: price, photo: d.photo || '',
-    status: 'stock', soldAt: '', createdAt: Date.now(), batchId: '', barcode: d.barcode, qty: 1,
-    recognized: { source: d.source || '图片分析', colorHex: safeHex(d.colorHex), barcode: d.barcode || '', at: Date.now() }
-  };
-  state.items.unshift(item);
-  save(); closeSheet(); render();
-  toast('已添加：' + name);
-}
-
 /* ================= v1.4：一次购买多件 ================= */
 function batchNewLine(){
   return {
@@ -2581,7 +2669,7 @@ function meHTML(){
     '<div class="mcard" style="margin-top:12px"><h3 style="margin-bottom:6px">账户说明</h3>' +
       '<p class="mhint" style="margin:0">账号只保存在这台设备上，不上传服务器。换设备需重新注册；业务数据（衣服、购买记录）与账号无关，始终保存在本机。</p>' +
     '</div>' +
-    '<p class="ver">衣记 v1.8 · 图片识别 · 多件购买 · 账户保护</p>';
+    '<p class="ver">衣记 v1.9 · 智能识别 · 多件购买 · 账户保护</p>';
 }
 function authVal(id){ var el = $(id); return el ? String(el.value || '').trim() : ''; }
 function authValRaw(id){ var el = $(id); return el ? String(el.value || '') : ''; }
