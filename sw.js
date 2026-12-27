@@ -1,4 +1,4 @@
-const CACHE = 'yiji-v1.10';
+const CACHE = 'yiji-v1.11';
 const ASSETS = ['./', './index.html', './manifest.webmanifest', './apple-touch-icon.png', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', function (e) {
