@@ -967,9 +967,41 @@ function openBatchInvDetail(batchId){
         '<div><span>合计售价</span><b>' + money(totalPrice) + '</b></div>' +
       '</div>' +
       '<p class="mhint" style="margin:0 0 10px">同一批购买的衣服合在这里显示；点任意一件可单独标记售出、撤销、修改或删除。</p>' +
+      (stockN > 0 ? '<button class="btn dark" style="width:100%;margin-bottom:12px" onclick="openBatchSell(\'' + batchId + '\')">整批标记已售出（' + stockN + ' 件在售）</button>' : '') +
       '<div class="batch-inv-list">' + rows + '</div>' +
     '</div>'
   );
+}
+function openBatchSell(batchId){
+  var items = state.items.filter(function(i){ return i.batchId === batchId && i.status === 'stock'; });
+  if(!items.length){ toast('这一批没有在售的衣服'); return; }
+  var b = state.batches.find(function(x){ return x.id === batchId; }) || null;
+  var totalPrice = sum(items.map(function(i){ return i.price; }));
+  openSheet(
+    '<div class="scrim" onclick="closeSheet()"></div>' +
+    '<div class="sheet"><div class="grab"></div>' +
+      '<div class="sheet-head"><h2>整批标记已售出</h2><button class="icon-btn" onclick="closeSheet()">' + ICON.close + '</button></div>' +
+      '<div class="guard-box" style="background:var(--green-soft)"><b style="color:#237A56">这一批共 ' + items.length + ' 件在售</b>' +
+        '<p style="color:#237A56">' + esc((b && b.note) || '这一批多件衣服') + ' · 合计售价 <b>' + money(totalPrice) + '</b>。确认后这几件会全部计入已售，成交价按各自售价；已售出的不受影响。</p></div>' +
+      '<div class="field"><label>售出日期</label><input type="date" class="text-input" id="batchSellDate" value="' + todayStr() + '"></div>' +
+      '<button class="btn-primary" onclick="confirmBatchSell(\'' + batchId + '\')">确认整批售出</button>' +
+    '</div>'
+  );
+}
+function confirmBatchSell(batchId){
+  var dEl = $('batchSellDate');
+  var soldAt = (dEl && dEl.value) ? dEl.value : todayStr();
+  var n = 0;
+  state.items.forEach(function(it){
+    if(it.batchId === batchId && it.status === 'stock'){
+      it.status = 'sold';
+      it.soldAt = soldAt;
+      n++;
+    }
+  });
+  if(!n){ toast('这一批没有在售的衣服'); return; }
+  save(); closeSheet(); render();
+  toast('已整批售出 ' + n + ' 件，统计已更新');
 }
 function refreshInvGrid(){
   var wrap = $('invGridWrap');
@@ -1261,7 +1293,7 @@ function manageHTML(){
       '<button class="mrow" onclick="seedDemo()"><div><b>载入示例数据</b><span>10 件示例衣服，先看看效果</span></div>' + ICON.chev + '</button>' +
       '<button class="mrow danger" onclick="askClear()"><div><b>清空所有数据</b><span>恢复为初始状态</span></div>' + ICON.chev + '</button>' +
     '</div>' +
-    '<p class="ver">衣记 v1.10 · 数据只保存在这台手机上</p>';
+    '<p class="ver">衣记 v1.11 · 数据只保存在这台手机上</p>';
 }
 
 /* ================= 详情 ================= */
@@ -2416,7 +2448,7 @@ function batchNewLine(){
   };
 }
 function openBatch(){
-  ui.batch = { lines:[ batchNewLine() ], note:'', totalCost:'', totalPrice:'', manualTotal:false };
+  ui.batch = { lines:[ batchNewLine() ], note:'', totalCost:'', totalPrice:'', manualTotal:false, sold:false, soldAt: todayStr() };
   batchTagToolReset();
   renderBatch();
 }
@@ -2559,6 +2591,9 @@ function renderBatch(){
         '<div class="mismatch ' + (mismatch?'show':'') + '" id="batchMismatch">手改合计与明细不一致，保存时以手改数值为准，明细仍按各自单价入库。</div>' +
       '</div>' +
       '<div class="field"><label>备注 <em>选填</em></label><input class="text-input" maxlength="60" placeholder="如：一批冬装" value="' + esc(b.note) + '" oninput="ui.batch.note=this.value"></div>' +
+      '<div class="sold-toggle"><div><b>整批已卖出</b><span>打开后这一批衣服全部计入已售统计</span></div>' +
+        '<button type="button" class="switch ' + (b.sold ? 'on' : '') + '" onclick="batchToggleSold()"><i></i></button></div>' +
+      (b.sold ? '<div class="field" style="margin-top:10px"><label>售出日期</label><input type="date" class="text-input" value="' + esc(b.soldAt || todayStr()) + '" onchange="ui.batch.soldAt=this.value"></div>' : '') +
       '<button class="btn-primary" onclick="batchSave()">保存这次购买</button>' +
     '</div>'
   );
@@ -2619,6 +2654,12 @@ function batchSetTotal(key, val){
   ui.batch.manualTotal = true;
   renderBatchKeepFocus(0,'total');
 }
+function batchToggleSold(){
+  var b = ui.batch;
+  b.sold = !b.sold;
+  if(b.sold && !b.soldAt) b.soldAt = todayStr();
+  renderBatch();
+}
 function batchAddLine(){ ui.batch.lines.push(batchNewLine()); renderBatch(); }
 function batchRemove(idx){
   if(ui.batch.lines.length <= 1){ toast('至少保留一件'); return; }
@@ -2644,11 +2685,13 @@ function batchSave(){
       qty:Math.max(1,parseInt(l.qty,10)||1), photo:String(l.photo || '')
     };
   });
+  var sold = !!b.sold;
+  var soldAt = sold ? (b.soldAt || todayStr()) : '';
   lines.forEach(function(l){
     for(var i=0;i<l.qty;i++){
       state.items.unshift({
         id:uid(), category:l.category, name:l.name, color:l.color, colorHex:l.colorHex, size:l.size,
-        cost:l.cost, price:l.price, photo:l.photo || '', status:'stock', soldAt:'',
+        cost:l.cost, price:l.price, photo:l.photo || '', status:sold?'sold':'stock', soldAt:soldAt,
         createdAt:now + Math.floor(Math.random()*1000), batchId:batchId, batchLineId:l.lineId, qty:1
       });
     }
@@ -2659,7 +2702,7 @@ function batchSave(){
   });
   save(); closeSheet(); render();
   var created = lines.reduce(function(a,l){ return a + l.qty; }, 0);
-  toast('已记录这次购买：' + created + ' 件');
+  toast(sold ? ('已记录这次购买并标记售出：' + created + ' 件') : ('已记录这次购买：' + created + ' 件'));
 }
 function toggleBatchDetail(id){
   ui.batchDetail = (ui.batchDetail === id) ? null : id;
@@ -2711,7 +2754,7 @@ function meHTML(){
     '<div class="mcard" style="margin-top:12px"><h3 style="margin-bottom:6px">账户说明</h3>' +
       '<p class="mhint" style="margin:0">账号只保存在这台设备上，不上传服务器。换设备需重新注册；业务数据（衣服、购买记录）与账号无关，始终保存在本机。</p>' +
     '</div>' +
-    '<p class="ver">衣记 v1.10 · 智能识别 · 多件购买 · 账户保护</p>';
+    '<p class="ver">衣记 v1.11 · 智能识别 · 多件购买 · 账户保护</p>';
 }
 function authVal(id){ var el = $(id); return el ? String(el.value || '').trim() : ''; }
 function authValRaw(id){ var el = $(id); return el ? String(el.value || '') : ''; }
