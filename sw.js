@@ -1,4 +1,4 @@
-const CACHE = 'yiji-v1.11';
+const CACHE = 'yiji-v1.12';
 const ASSETS = ['./', './index.html', './manifest.webmanifest', './apple-touch-icon.png', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', function (e) {
@@ -14,6 +14,8 @@ self.addEventListener('activate', function (e) {
 self.addEventListener('fetch', function (e) {
   const req = e.request;
   if (req.method !== 'GET') return;
+  // 跨源资源（如 OCR 引擎 CDN / 语言包）直接走网络，避免被缓存兜底成 HTML
+  try { if (new URL(req.url).origin !== self.location.origin) return; } catch (_) {}
   if (req.mode === 'navigate' || req.url.indexOf('index.html') >= 0) {
     e.respondWith(
       fetch(req).then(function (res) {
