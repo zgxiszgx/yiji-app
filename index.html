@@ -484,6 +484,7 @@
   .scan-sum-row b{font-weight:700}
   .scan-sum-row em{margin-left:auto;font-style:normal;font-size:10.5px;color:#237A56;background:rgba(255,255,255,.6);border-radius:7px;padding:2px 7px}
   .scan-sum p{font-size:11px;color:#237A56;line-height:1.5;margin:8px 0 0}
+  .receipt-raw{background:#FBF9F5;border:1px solid var(--line);border-radius:12px;padding:12px;font-size:12px;line-height:1.7;color:var(--ink-2);white-space:pre-wrap;word-break:break-all;max-height:240px;overflow-y:auto;margin-bottom:12px}
   .recog-loading{text-align:center;padding:26px 10px;color:var(--muted);font-size:13px}
   .recog-loading .spin{width:26px;height:26px;border:3px solid var(--line);border-top-color:var(--accent);border-radius:50%;margin:0 auto 12px;animation:spin .8s linear infinite}
   @keyframes spin{to{transform:rotate(360deg)}}
@@ -738,6 +739,13 @@ function normalizeBatch(b){
   b.manualTotal = !!b.manualTotal;
   b.note = String(b.note || '').slice(0,60);
   b.source = String(b.source || '');
+  if(b.receipt && typeof b.receipt === 'object'){
+    b.receipt = {
+      title:String(b.receipt.title||'').slice(0,40), docNo:String(b.receipt.docNo||'').slice(0,40),
+      customer:String(b.receipt.customer||'').slice(0,30), date:String(b.receipt.date||''),
+      photo:String(b.receipt.photo||''), at:Number(b.receipt.at)||0
+    };
+  } else { b.receipt = null; }
   b.createdAt = Number(b.createdAt) || Date.now();
   return b;
 }
@@ -966,6 +974,14 @@ function openBatchInvDetail(batchId){
         '<div><span>已售</span><b>' + soldN + '</b></div>' +
         '<div><span>合计售价</span><b>' + money(totalPrice) + '</b></div>' +
       '</div>' +
+      (b && b.receipt
+        ? '<div class="scan-sum" style="background:#FBF9F5;border-color:var(--line);margin-bottom:10px">' +
+            '<div class="scan-sum-h" style="color:var(--ink-2)">' + ICON.scan + '<b>' + esc(b.receipt.title || '销售单') + '</b></div>' +
+            (b.receipt.customer ? '<div class="scan-sum-row"><span>客户</span><b>' + esc(b.receipt.customer) + '</b></div>' : '') +
+            (b.receipt.docNo ? '<div class="scan-sum-row"><span>单号</span><b>' + esc(b.receipt.docNo) + '</b></div>' : '') +
+            (b.receipt.date ? '<div class="scan-sum-row"><span>日期</span><b>' + esc(b.receipt.date) + '</b></div>' : '') +
+          '</div>'
+        : '') +
       '<p class="mhint" style="margin:0 0 10px">同一批购买的衣服合在这里显示；点任意一件可单独标记售出、撤销、修改或删除。</p>' +
       (stockN > 0 ? '<button class="btn dark" style="width:100%;margin-bottom:12px" onclick="openBatchSell(\'' + batchId + '\')">整批标记已售出（' + stockN + ' 件在售）</button>' : '') +
       '<div class="batch-inv-list">' + rows + '</div>' +
@@ -1293,7 +1309,7 @@ function manageHTML(){
       '<button class="mrow" onclick="seedDemo()"><div><b>载入示例数据</b><span>10 件示例衣服，先看看效果</span></div>' + ICON.chev + '</button>' +
       '<button class="mrow danger" onclick="askClear()"><div><b>清空所有数据</b><span>恢复为初始状态</span></div>' + ICON.chev + '</button>' +
     '</div>' +
-    '<p class="ver">衣记 v1.11 · 数据只保存在这台手机上</p>';
+    '<p class="ver">衣记 v1.12 · 数据只保存在这台手机上</p>';
 }
 
 /* ================= 详情 ================= */
@@ -1678,13 +1694,14 @@ function updateProfit(){
   el.textContent = signedMoney(v);
   el.className = v < 0 ? 'neg' : '';
 }
-function compressImage(file){
+function compressImage(file, maxEdge, quality){
   return new Promise(function(resolve, reject){
     var url = URL.createObjectURL(file);
     var img = new Image();
     img.onload = function(){
       try{
-        var max = 900;
+        var max = maxEdge || 900;
+        var q = quality || 0.74;
         var scale = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
         var w = Math.max(1, Math.round(img.naturalWidth * scale));
         var h = Math.max(1, Math.round(img.naturalHeight * scale));
@@ -1694,7 +1711,7 @@ function compressImage(file){
         ctx.fillStyle = '#fff'; ctx.fillRect(0,0,w,h);
         ctx.drawImage(img, 0, 0, w, h);
         URL.revokeObjectURL(url);
-        resolve(c.toDataURL('image/jpeg', 0.74));
+        resolve(c.toDataURL('image/jpeg', q));
       }catch(err){ URL.revokeObjectURL(url); reject(err); }
     };
     img.onerror = function(){ URL.revokeObjectURL(url); reject(new Error('load failed')); };
@@ -2204,6 +2221,7 @@ function openAddMenu(){
       '<button class="mrow" onclick="closeSheet();openAdd()"><div><b>添加单个衣服</b><span>一次记一件，从库存进入</span></div>' + ICON.chev + '</button>' +
       '<button class="mrow" onclick="openBatch()"><div><b>一次购买多件</b><span>多件衣服合成一条购买记录</span></div>' + ICON.chev + '</button>' +
       '<button class="mrow" onclick="openImageRecognize()"><div><b>图片识别录入</b><span>拍照或选图，识别信息后填入</span></div>' + ICON.chev + '</button>' +
+      '<button class="mrow" onclick="openReceiptRecognize()"><div><b>识别销售单 / 货单</b><span>拍照识别单据，自动填入整批明细</span></div>' + ICON.chev + '</button>' +
     '</div>'
   );
 }
@@ -2229,6 +2247,7 @@ function openImageRecognize(){
         '<input class="text-input" id="scanCode" inputmode="numeric" placeholder="也可手动输入条码" maxlength="30">' +
         '<button class="mini-ok" onclick="scanLookup()">识别</button>' +
       '</div>' +
+      '<button class="btn-soft" style="width:100%;margin-top:12px" onclick="openReceiptRecognize()">识别销售单 / 货单（整批明细）</button>' +
     '</div>'
   );
 }
@@ -2438,6 +2457,249 @@ function scanSummaryHTML(d){
     '<p>请核对下方信息，类别 / 颜色 / 尺码都可增删修改，确认后记入购买记录。</p>' +
   '</div>';
 }
+/* ================= v1.12：销售单 / 货单 OCR 识别 ================= */
+var OCR_CDN = [
+  'https://fastly.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js',
+  'https://cdnjs.cloudflare.com/ajax/libs/tesseract.js/5.1.1/tesseract.min.js'
+];
+var OCR_WORKER = 'https://fastly.jsdelivr.net/npm/tesseract.js@5/dist/worker.min.js';
+var OCR_CORE = 'https://fastly.jsdelivr.net/npm/tesseract.js-core@5/';
+var OCR_LANG = 'https://tessdata.projectnaptha.com/4.0.0';
+var ocrLoading = null;
+function loadScript(src){
+  return new Promise(function(resolve, reject){
+    var s = document.createElement('script');
+    s.src = src; s.async = true;
+    s.onload = function(){ resolve(); };
+    s.onerror = function(){ reject(new Error('load ' + src)); };
+    (document.head || document.documentElement).appendChild(s);
+  });
+}
+function loadTesseract(){
+  if(window.Tesseract) return Promise.resolve(window.Tesseract);
+  if(ocrLoading) return ocrLoading;
+  var idx = 0;
+  ocrLoading = new Promise(function(resolve, reject){
+    function tryNext(){
+      if(idx >= OCR_CDN.length){ ocrLoading = null; reject(new Error('OCR 引擎加载失败')); return; }
+      loadScript(OCR_CDN[idx++]).then(function(){
+        if(window.Tesseract) resolve(window.Tesseract);
+        else tryNext();
+      }).catch(tryNext);
+    }
+    tryNext();
+  });
+  return ocrLoading;
+}
+function runOCR(photoUrl, onProgress){
+  return loadTesseract().then(function(T){
+    return T.createWorker('chi_sim+eng', 1, {
+      workerPath: OCR_WORKER,
+      corePath: OCR_CORE,
+      langPath: OCR_LANG,
+      logger: function(m){
+        if(onProgress && m && m.status){
+          var pct = (m.progress != null) ? Math.round(m.progress * 100) : 0;
+          onProgress(m.status, pct);
+        }
+      }
+    });
+  }).then(function(worker){
+    return worker.recognize(photoUrl).then(function(res){
+      var text = (res && res.data && res.data.text) || '';
+      return (worker.terminate ? worker.terminate() : Promise.resolve()).catch(function(){}).then(function(){ return text; });
+    }, function(err){
+      return (worker.terminate ? worker.terminate() : Promise.resolve()).catch(function(){}).then(function(){ throw err; });
+    });
+  });
+}
+var RECEIPT_COLOR_WORDS = [
+  ['藏青','#1B2A4A'],['藏蓝','#1B2A4A'],['深蓝','#1F3A6B'],['浅蓝','#8FB6D9'],
+  ['天蓝','#79B4E2'],['宝蓝','#1E50A2'],['蓝色','#3B6EA5'],['蓝','#3B6EA5'],['兰','#3B6EA5'],
+  ['黑色','#262626'],['黑','#262626'],['白色','#F3EFE6'],['白','#F3EFE6'],
+  ['米白','#EFE6D5'],['米色','#E6DCC8'],['米','#E6DCC8'],['杏色','#E2C29B'],['杏','#E2C29B'],
+  ['卡其','#B8A07A'],['驼色','#B08D57'],['驼','#B08D57'],['棕色','#7A4E2D'],['棕','#7A4E2D'],
+  ['咖啡','#6B4423'],['酒红','#7B2430'],['枣红','#7B2430'],['红色','#C0392B'],['红','#C0392B'],
+  ['粉色','#E8A0B0'],['粉','#E8A0B0'],['军绿','#4B5D3B'],['绿色','#3E8E5A'],['绿','#3E8E5A'],
+  ['黄色','#E5C04A'],['黄','#E5C04A'],['紫色','#8E5EA2'],['紫','#8E5EA2'],
+  ['橙色','#E08E3C'],['橘色','#E08E3C'],['灰色','#9AA0A6'],['灰','#9AA0A6']
+].sort(function(a,b){ return b[0].length - a[0].length; });
+var RECEIPT_CAT_WORDS = [
+  ['牛仔','裤子'],['休闲裤','裤子'],['西裤','裤子'],['运动裤','裤子'],['裤','裤子'],
+  ['羽绒','外套'],['棉服','外套'],['夹克','外套'],['大衣','外套'],['风衣','外套'],['外套','外套'],
+  ['卫衣','卫衣'],['T恤','短袖'],['短袖','短袖'],['衬衫','短袖'],['衬衣','短袖'],['打底','卫衣'],
+  ['连衣裙','外套'],['裙','外套']
+].sort(function(a,b){ return b[0].length - a[0].length; });
+function normalizeReceiptColor(word){
+  if(word === '兰') return '蓝';
+  if(/色$/.test(word) && word.length === 2) return word.slice(0, 1);
+  return word;
+}
+function receiptColorFrom(desc){
+  for(var i=0;i<RECEIPT_COLOR_WORDS.length;i++){
+    if(desc.indexOf(RECEIPT_COLOR_WORDS[i][0]) >= 0){
+      return [ normalizeReceiptColor(RECEIPT_COLOR_WORDS[i][0]), RECEIPT_COLOR_WORDS[i][1] ];
+    }
+  }
+  return null;
+}
+function receiptCatFrom(desc){
+  for(var i=0;i<RECEIPT_CAT_WORDS.length;i++){
+    if(desc.indexOf(RECEIPT_CAT_WORDS[i][0]) >= 0){
+      var want = RECEIPT_CAT_WORDS[i][1];
+      return state.cats.indexOf(want) >= 0 ? want : (state.cats[0] || '');
+    }
+  }
+  return state.cats[0] || '';
+}
+function ensureReceiptColor(name, hex){
+  var found = state.colors.find(function(c){ return c.name === name; });
+  if(found) return found.hex;
+  state.colors.push({ name:name, hex:safeHex(hex) });
+  return safeHex(hex);
+}
+function parseReceiptLine(raw){
+  var s = String(raw || '').replace(/\s+/g, ' ').trim();
+  if(!s) return null;
+  if(/^(合计|总计|总数|总额|销数|退数|实收|收款|上次欠款|本单欠款|累计欠款|微信支付|支付宝|备注|地址|电话|手机|经办|店员|制单|打印|版本|日期|客户|单号|批次|序号|商品|条码)/.test(s)) return null;
+  var m = s.match(/^(.*?)\s+(\d{1,4})\s+(\d+(?:\.\d{1,2})?)\s+[¥￥]?\s*([0-9,]+(?:\.\d{1,2})?)\s*$/);
+  if(!m) return null;
+  var desc = String(m[1] || '').replace(/^\d+\s*[\.、)）]?\s*/, '').trim();
+  if(!desc) return null;
+  var qty = parseInt(m[2], 10);
+  var price = parseFloat(m[3]);
+  var amount = parseFloat(String(m[4]).replace(/,/g, ''));
+  if(!(qty >= 1 && qty <= 9999 && isFinite(price) && price >= 0 && isFinite(amount) && amount >= 0)) return null;
+  if(qty * price > 0 && Math.abs(qty * price - amount) > Math.max(2, amount * 0.05)) return null;
+  var col = receiptColorFrom(desc);
+  var colorName = col ? col[0] : (state.colors[0] ? state.colors[0].name : '黑');
+  var colorHex = col ? ensureReceiptColor(col[0], col[1]) : (state.colors[0] ? state.colors[0].hex : '#262626');
+  var name = desc.slice(0, 20);
+  return {
+    lineId: uid(),
+    name: name,
+    category: receiptCatFrom(desc),
+    color: colorName,
+    colorHex: colorHex,
+    size: state.sizes[0] || '均码',
+    cost: String(n2(price)),
+    price: String(n2(price)),
+    qty: qty,
+    photo: ''
+  };
+}
+function parseReceiptText(text){
+  var out = { title:'', docNo:'', customer:'', date:'', lines:[], note:'', raw:String(text||'') };
+  var lines = String(text || '').split(/\r?\n/).map(function(x){ return String(x).replace(/\s+/g,' ').trim(); }).filter(Boolean);
+  var dm = String(text||'').match(/(20\d{2})\s*[-/.年]\s*(\d{1,2})\s*[-/.月]\s*(\d{1,2})/);
+  if(dm) out.date = dm[1] + '-' + pad2(parseInt(dm[2],10)) + '-' + pad2(parseInt(dm[3],10));
+  var nm = String(text||'').match(/(?:批次|单号)\s*[:：]\s*([A-Za-z0-9\-]{3,})/);
+  if(nm) out.docNo = nm[1];
+  var cm = String(text||'').match(/客户\s*[:：]\s*([^\s\d:：]{2,12})/);
+  if(cm) out.customer = cm[1];
+  for(var i=0;i<lines.length;i++){
+    var l = lines[i];
+    if(/销售单|送货单|进货单|货单|出库单/.test(l) && l.length <= 24 && l.indexOf(':') < 0 && l.indexOf('：') < 0){
+      out.title = l; break;
+    }
+  }
+  if(!out.title){
+    for(var j=0;j<Math.min(lines.length,5);j++){
+      var t = lines[j];
+      if(t.length >= 2 && t.length <= 24 && t.indexOf(':') < 0 && t.indexOf('：') < 0 && !/^\d/.test(t)){
+        out.title = t; break;
+      }
+    }
+  }
+  lines.forEach(function(l){
+    var p = parseReceiptLine(l);
+    if(p) out.lines.push(p);
+  });
+  out.note = out.title + (out.docNo ? (' ' + out.docNo) : '');
+  return out;
+}
+function showOCRProgress(text){
+  openSheet(
+    '<div class="scrim" onclick="closeSheet()"></div>' +
+    '<div class="sheet"><div class="grab"></div>' +
+      '<div class="sheet-head"><h2>识别销售单</h2></div>' +
+      '<div class="recog-loading"><div class="spin"></div><div id="ocrProgress">' + esc(text || '正在加载识别引擎…') + '</div>' +
+      '<p class="mhint" style="margin-top:10px">首次使用需联网下载中文识别包（约 20MB），之后会缓存；图片只在手机本地识别，不会上传。</p></div>' +
+    '</div>'
+  );
+}
+function setOCRProgress(status, pct){
+  var el = $('ocrProgress'); if(!el) return;
+  var label = /load|init|language|tesseract/i.test(status) ? '正在准备识别引擎' : '正在识别单据文字';
+  el.textContent = label + (pct ? ' ' + pct + '%' : '…');
+}
+function openReceiptRecognize(){
+  openSheet(
+    '<div class="scrim" onclick="closeSheet()"></div>' +
+    '<div class="sheet"><div class="grab"></div>' +
+      '<div class="sheet-head"><h2>识别销售单 / 货单</h2><button class="icon-btn" onclick="closeSheet()">' + ICON.close + '</button></div>' +
+      '<p class="field-note" style="margin-bottom:12px">拍一张销售单或进货单，自动识别单据名称、单号、客户、日期和每一行明细，填入多件表单供你核对修改，再保存为购买记录。</p>' +
+      '<div class="recog-actions">' +
+        '<button class="recog-btn" onclick="$(\'rcpCamera\').click()">' + ICON.camera + '<b>拍照识别</b><span>调用相机</span></button>' +
+        '<button class="recog-btn" onclick="$(\'rcpAlbum\').click()">' + ICON.image + '<b>从相册选</b><span>访问照片</span></button>' +
+      '</div>' +
+      '<input type="file" accept="image/*" id="rcpCamera" capture="environment" hidden onchange="onReceiptImage(this)">' +
+      '<input type="file" accept="image/*" id="rcpAlbum" hidden onchange="onReceiptImage(this)">' +
+      '<div class="warn-strip">识别由手机本地完成，图片不上传服务器。单据格式不一，识别结果请务必核对后再保存。</div>' +
+    '</div>'
+  );
+}
+function onReceiptImage(input){
+  var f = input.files && input.files[0];
+  if(!f) return;
+  input.value = '';
+  showOCRProgress('正在读取图片…');
+  compressImage(f, 1600, 0.9).then(function(photoUrl){
+    return runOCR(photoUrl, setOCRProgress).then(function(text){
+      return { text:text, photoUrl:photoUrl };
+    });
+  }).then(function(res){
+    applyReceiptResult(res.text, res.photoUrl);
+  }).catch(function(err){
+    openSheet(
+      '<div class="scrim" onclick="closeSheet()"></div>' +
+      '<div class="sheet"><div class="grab"></div>' +
+        '<div class="sheet-head"><h2>识别未完成</h2><button class="icon-btn" onclick="closeSheet()">' + ICON.close + '</button></div>' +
+        '<div class="warn-strip">识别引擎加载或识别失败，请检查网络后重试；也可以直接手动录入多件。</div>' +
+        '<button class="btn-primary" onclick="openReceiptRecognize()">重试识别</button>' +
+        '<button class="btn-soft" style="width:100%;margin-top:10px" onclick="openBatch()">改为手动录入</button>' +
+      '</div>'
+    );
+  });
+}
+function applyReceiptResult(text, photoUrl){
+  var parsed = parseReceiptText(text);
+  if(!parsed.lines.length){
+    openSheet(
+      '<div class="scrim" onclick="closeSheet()"></div>' +
+      '<div class="sheet"><div class="grab"></div>' +
+        '<div class="sheet-head"><h2>未能提取明细</h2><button class="icon-btn" onclick="closeSheet()">' + ICON.close + '</button></div>' +
+        '<div class="warn-strip">单据可能不够清晰或格式特殊。下面是识别到的文字，可对照手动录入。</div>' +
+        '<div class="receipt-raw">' + esc(parsed.raw || '（无文字）').slice(0, 1500) + '</div>' +
+        '<button class="btn-primary" onclick="openBatch()">手动录入多件</button>' +
+      '</div>'
+    );
+    return;
+  }
+  openBatch();
+  ui.batch.lines = parsed.lines;
+  ui.batch.note = parsed.note.slice(0, 60);
+  ui.batch.sold = true;
+  ui.batch.soldAt = parsed.date || todayStr();
+  ui.batch.receipt = {
+    title: parsed.title, docNo: parsed.docNo, customer: parsed.customer,
+    date: parsed.date, photo: photoUrl || '', at: Date.now()
+  };
+  save();
+  renderBatch();
+  toast('识别到 ' + parsed.lines.length + ' 行明细，请核对');
+}
+
 /* ================= v1.4：一次购买多件 ================= */
 function batchNewLine(){
   return {
@@ -2448,7 +2710,7 @@ function batchNewLine(){
   };
 }
 function openBatch(){
-  ui.batch = { lines:[ batchNewLine() ], note:'', totalCost:'', totalPrice:'', manualTotal:false, sold:false, soldAt: todayStr() };
+  ui.batch = { lines:[ batchNewLine() ], note:'', totalCost:'', totalPrice:'', manualTotal:false, sold:false, soldAt: todayStr(), receipt:null };
   batchTagToolReset();
   renderBatch();
 }
@@ -2575,8 +2837,16 @@ function renderBatch(){
   openSheet(
     '<div class="scrim" onclick="closeSheet()"></div>' +
     '<div class="sheet form-sheet"><div class="grab"></div>' +
-      '<div class="sheet-head"><h2>一次购买多件</h2><button class="icon-btn" onclick="closeSheet()">' + ICON.close + '</button></div>' +
-      '<p class="field-note" style="margin-bottom:12px">类别、颜色、尺码都能增/改/删/选，修改会同步到库存和购买记录。这次买的所有衣服记成一条购买记录。</p>' +
+      '<div class="sheet-head"><h2>' + (b.receipt ? '销售单识别 · 核对明细' : '一次购买多件') + '</h2><button class="icon-btn" onclick="closeSheet()">' + ICON.close + '</button></div>' +
+      (b.receipt
+        ? '<div class="scan-sum" style="background:var(--accent-soft);border-color:rgba(31,157,107,.2)">' +
+            '<div class="scan-sum-h">' + ICON.scan + '<b>' + esc(b.receipt.title || '单据信息') + '</b></div>' +
+            (b.receipt.docNo ? '<div class="scan-sum-row"><span>单号</span><b>' + esc(b.receipt.docNo) + '</b></div>' : '') +
+            (b.receipt.customer ? '<div class="scan-sum-row"><span>客户</span><b>' + esc(b.receipt.customer) + '</b></div>' : '') +
+            (b.receipt.date ? '<div class="scan-sum-row"><span>日期</span><b>' + esc(b.receipt.date) + '</b></div>' : '') +
+            '<p>已按单据明细预填，请核对每行名称、颜色、数量、单价；进价按售价预填，请按实际成本修改。</p>' +
+          '</div>'
+        : '<p class="field-note" style="margin-bottom:12px">类别、颜色、尺码都能增/改/删/选，修改会同步到库存和购买记录。这次买的所有衣服记成一条购买记录。</p>') +
       lines +
       '<button class="batch-add" onclick="batchAddLine()">＋ 再加一件</button>' +
       '<div class="batch-total">' +
@@ -2698,7 +2968,12 @@ function batchSave(){
   });
   state.batches.unshift({
     id:batchId, items:lines, totalCost:totalCost, totalPrice:totalPrice, manualTotal:!!b.manualTotal,
-    note:String(b.note||'').trim().slice(0,60), createdAt:now
+    note:String(b.note||'').trim().slice(0,60), createdAt:now,
+    receipt: b.receipt ? {
+      title:String(b.receipt.title||'').slice(0,40), docNo:String(b.receipt.docNo||'').slice(0,40),
+      customer:String(b.receipt.customer||'').slice(0,30), date:String(b.receipt.date||''),
+      photo:String(b.receipt.photo||''), at:Number(b.receipt.at)||now
+    } : null
   });
   save(); closeSheet(); render();
   var created = lines.reduce(function(a,l){ return a + l.qty; }, 0);
@@ -2754,7 +3029,7 @@ function meHTML(){
     '<div class="mcard" style="margin-top:12px"><h3 style="margin-bottom:6px">账户说明</h3>' +
       '<p class="mhint" style="margin:0">账号只保存在这台设备上，不上传服务器。换设备需重新注册；业务数据（衣服、购买记录）与账号无关，始终保存在本机。</p>' +
     '</div>' +
-    '<p class="ver">衣记 v1.11 · 智能识别 · 多件购买 · 账户保护</p>';
+    '<p class="ver">衣记 v1.12 · 单据识别 · 多件购买 · 账户保护</p>';
 }
 function authVal(id){ var el = $(id); return el ? String(el.value || '').trim() : ''; }
 function authValRaw(id){ var el = $(id); return el ? String(el.value || '') : ''; }
